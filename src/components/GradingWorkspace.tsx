@@ -30,7 +30,7 @@ function downloadCsv(rows: unknown[][], name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function GradingWorkspace({ exam, onDirtyChange }: { exam: ExamPackage; onDirtyChange?: (dirty: boolean) => void }) {
+export default function GradingWorkspace({ exam, onDirtyChange, initialRecord, onOpenDashboard }: { exam: ExamPackage; onDirtyChange?: (dirty: boolean) => void; initialRecord?: GradingRecord | null; onOpenDashboard?: () => void }) {
   const [pages, setPages] = useState<AnswerSheetPage[]>([]);
   const [record, setRecord] = useState<GradingRecord | null>(null);
   const [history, setHistory] = useState<GradingSummary[]>([]);
@@ -89,6 +89,7 @@ export default function GradingWorkspace({ exam, onDirtyChange }: { exam: ExamPa
     refreshHistory().catch((e) => { if (mounted.current) setError(e.message); });
     return () => { mounted.current = false; abort.current?.abort(); };
   }, [exam.id]);
+  useEffect(() => { if (initialRecord) showRecord(initialRecord); }, [initialRecord?.id]);
   useEffect(() => { onDirtyChange?.(dirty || pages.length > 0 || busy); }, [dirty, pages.length, busy, onDirtyChange]);
   useEffect(() => { if (record?.id) workspaceElement.current?.scrollIntoView({ block: 'start' }); }, [record?.id]);
   useEffect(() => { if (selectedQuestionId) detailCard.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [selectedQuestionId, viewMode]);
@@ -287,7 +288,7 @@ export default function GradingWorkspace({ exam, onDirtyChange }: { exam: ExamPa
       <div><div className="mb-1 text-xs font-bold uppercase tracking-widest text-indigo-600">Penilaian siswa</div>
         <h1 className="text-2xl font-bold text-slate-900">Pemeriksaan Jawaban</h1>
         <p className="mt-1 text-sm text-slate-600">{exam.examSummary.subject} · {exam.examSummary.grade}</p></div>
-      <button className={button} disabled={busy} onClick={newStudent}><Plus size={15} /> Siswa baru</button>
+      <div className="flex flex-wrap gap-2">{onOpenDashboard && <button className={button} disabled={busy} onClick={onOpenDashboard}>Rekap penilaian</button>}<button className={button} disabled={busy} onClick={newStudent}><Plus size={15} /> Siswa baru</button></div>
     </header>
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertTriangle size={18} className="shrink-0" />{error}</div>}
     {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}

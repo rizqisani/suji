@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 import type { GradingRecord, GradingSummary } from '../types/grading.ts';
 import { gradingSummary } from '../utils/grading.ts';
 import type { GatewayVault } from '../types/aiGateway.ts';
+import { DASHBOARD_METADATA_FIELDS, type DashboardMetadata } from '../types/gradingDashboard.ts';
 
 const require = createRequire(import.meta.url);
 type LocalDatabase = InstanceType<typeof Database>;
@@ -154,6 +155,36 @@ export async function loadGradingRecord(id: string): Promise<GradingRecord | nul
   }
   const result = await getPool().query<{ data: GradingRecord }>('SELECT data FROM grading_records WHERE id = $1', [id]);
   return result.rows[0]?.data || null;
+}
+
+/** Read-only projections: dashboard queries never load page images into application memory. */
+export async function listGradingDashboardExams(): Promise<import('../types/gradingDashboard.ts').GradingDashboardExam[]> {
+  const rows = isLocalMode()
+    ? getLocalDatabase().prepare(`SELECT exam_id, json_extract(summary, '$.examTitle') AS title, COUNT(*) AS records, MAX(updated_at) AS updated_at FROM grading_records GROUP BY exam_id, json_extract(summary, '$.examTitle') ORDER BY MAX(updated_at) DESC`).all() as any[]
+    : (await getPool().query(`SELECT exam_id, summary->>'examTitle' AS title, COUNT(*) AS records, MAX(updated_at) AS updated_at FROM grading_records GROUP BY exam_id, summary->>'examTitle' ORDER BY MAX(updated_at) DESC`)).rows;
+  const exams = new Map<string, import('../types/gradingDashboard.ts').GradingDashboardExam>();
+  for (const row of rows) {
+    const current = exams.get(row.exam_id);
+    if (current) current.records += Number(row.records);
+    else exams.set(row.exam_id, { id: row.exam_id, title: row.title || 'Naskah tanpa judul', records: Number(row.records), updatedAt: new Date(row.updated_at).toISOString() });
+  }
+  return [...exams.values()];
+}
+export interface GradingDashboardSource {
+  summary: GradingSummary;
+  questions: GradingRecord['questions'];
+  items: GradingRecord['items'];
+  weights: GradingRecord['weights'];
+  metadata?: Partial<DashboardMetadata>;
+}
+export async function loadGradingDashboardSource(examId?: string): Promise<GradingDashboardSource[]> {
+  if (isLocalMode()) {
+    const metadataSql = DASHBOARD_METADATA_FIELDS.map((field) => `'${field}', json_extract(data, '$.${field}')`).join(', ');
+    const rows = getLocalDatabase().prepare(`SELECT summary, json_extract(data, '$.questions') AS questions, json_extract(data, '$.items') AS items, json_extract(data, '$.weights') AS weights, json_object(${metadataSql}) AS metadata FROM grading_records ${examId === undefined ? '' : 'WHERE exam_id = ?'} ORDER BY updated_at DESC, id DESC`).all(...(examId === undefined ? [] : [examId])) as any[];
+    return rows.map((row) => ({ summary: JSON.parse(row.summary), questions: JSON.parse(row.questions), items: JSON.parse(row.items), weights: JSON.parse(row.weights), metadata: JSON.parse(row.metadata) }));
+  }
+  const metadataSql = DASHBOARD_METADATA_FIELDS.map((field) => `'${field}', data->>'${field}'`).join(', ');
+  return (await getPool().query<GradingDashboardSource>(`SELECT summary, data->'questions' AS questions, data->'items' AS items, data->'weights' AS weights, jsonb_build_object(${metadataSql}) AS metadata FROM grading_records ${examId === undefined ? '' : 'WHERE exam_id = $1'} ORDER BY updated_at DESC, id DESC`, examId === undefined ? [] : [examId])).rows;
 }
 
 /** Return false on a stale edit rather than overwriting another review. */

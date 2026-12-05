@@ -84,6 +84,8 @@ export function registerGradingRoutes(app: Express, analyze: Analyzer, evaluate:
       const now = new Date().toISOString();
       const weights = getGradingWeights(exam);
       const record: GradingRecord = { id: randomUUID(), version: 1, examId: exam.id, examTitle: shortText(exam.examSummary.title, 300), subject: shortText(exam.examSummary.subject, 200), grade: shortText(exam.examSummary.grade, 100),
+        schoolName: shortText(exam.kopConfig?.schoolName, 300), teacherName: shortText(exam.kopConfig?.teacherName, 200),
+        academicYear: shortText(exam.examSummary.academicYear, 100), semester: shortText(exam.examSummary.semester, 30), examType: shortText(exam.examSummary.examType, 50),
         ...fillScannedIdentity(req.body, graded),
         createdAt: now, updatedAt: now, status: 'draft', checkMode, questions, weights, pages, items: graded.items, warnings: graded.warnings,
         totals: calculateGradingTotals(questions, graded.items, weights) };

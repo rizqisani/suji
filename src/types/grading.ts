@@ -68,6 +68,11 @@ export interface GradingRecord {
   examTitle: string;
   subject: string;
   grade: string;
+  schoolName?: string;
+  teacherName?: string;
+  academicYear?: string;
+  semester?: string;
+  examType?: string;
   studentName: string;
   studentNumber: string;
   className: string;

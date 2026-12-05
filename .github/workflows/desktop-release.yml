@@ -27,19 +27,23 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         shell: bash
         run: npm version "${RELEASE_TAG#v}" --no-git-tag-version --ignore-scripts --allow-same-version
+      - run: npm run lint
+      - run: npm test
       - run: npm run dist:desktop
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
           path: |
-            release/*.*
-            !release/builder-debug.yml
+            release/*.exe
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
 
   publish:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: release
@@ -51,7 +55,13 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          assets=(release/*)
+          for required in "release/SI-Ujian-${TAG#v}-win-x64-setup.exe" "release/SI-Ujian-${TAG#v}-win-arm64-setup.exe" "release/SI-Ujian-${TAG#v}-win-x64-portable.exe" "release/latest.yml"; do
+            if [[ ! -s "$required" ]]; then
+              echo "Required release asset is missing: $required" >&2
+              exit 1
+            fi
+          done
+          assets=(release/*.exe release/*.blockmap release/latest*.yml)
           if ((${#assets[@]} == 0)); then
             echo "No release assets were downloaded." >&2
             exit 1
@@ -59,6 +69,13 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --draft
+            if [[ -f "releases/$TAG.md" ]]; then
+              gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --title "SI-Ujian $TAG" --notes-file "releases/$TAG.md" --draft
+            else
+              gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --title "SI-Ujian $TAG" --generate-notes --draft
+            fi
+          fi
+          if [[ -f "releases/$TAG.md" ]]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "releases/$TAG.md"
           fi
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

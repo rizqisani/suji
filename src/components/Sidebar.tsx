@@ -21,6 +21,7 @@ import {
   X,
   ShieldCheck,
   ScanLine,
+  BarChart3,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -36,11 +37,14 @@ interface SidebarProps {
   onShuffleExam: () => void;
   onOpenSingleQuestionModal: () => void;
   onOpenValidateModal?: () => void;
+  onOpenReviseExam?: () => void;
   savedCount: number;
   isMobileOpen: boolean;
   onMobileClose: () => void;
   isGradingActive?: boolean;
   onOpenGrading?: () => void;
+  isDashboardActive?: boolean;
+  onOpenDashboard?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -56,11 +60,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onShuffleExam,
   onOpenSingleQuestionModal,
   onOpenValidateModal,
+  onOpenReviseExam,
   savedCount,
   isMobileOpen,
   onMobileClose,
   isGradingActive,
   onOpenGrading,
+  isDashboardActive,
+  onOpenDashboard,
 }) => {
   // Question counts
   const mcCount = exam.multipleChoice?.length || 0;
@@ -92,7 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="truncate">
                 <div className="flex items-center space-x-1.5">
                   <span className="font-black text-sm text-slate-900 tracking-tight">SI-UJIAN</span>
-                  <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-1.5 py-0.2 rounded">v3.0</span>
+                  <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-1.5 py-0.2 rounded">v{import.meta.env.VITE_APP_VERSION}</span>
                 </div>
                 <p className="text-[10px] text-slate-500 truncate">{exam.examSummary.subject || 'Naskah Ujian'}</p>
               </div>
@@ -135,7 +142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <nav className="space-y-0.5">
             {docNavItems.map((item) => {
               const Icon = item.icon;
-              const isActive = !isGradingActive && activeTab === item.id;
+              const isActive = !isGradingActive && !isDashboardActive && activeTab === item.id;
               return (
                 <button
                   key={item.id}
@@ -181,6 +188,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className={`flex w-full items-center rounded-xl text-xs font-semibold transition ${isCollapsed ? 'justify-center p-2' : 'gap-2.5 px-2.5 py-2'} ${isGradingActive ? 'bg-indigo-700 text-white' : 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'}`}>
             <ScanLine className="h-4 w-4 shrink-0" />{!isCollapsed && <span>Pemeriksaan Jawaban</span>}
           </button>
+          {onOpenDashboard && <button title="Rekap Penilaian" onClick={() => { onOpenDashboard(); if (isMobileOpen) onMobileClose(); }}
+            className={`mt-1 flex w-full items-center rounded-xl text-xs font-semibold transition ${isCollapsed ? 'justify-center p-2' : 'gap-2.5 px-2.5 py-2'} ${isDashboardActive ? 'bg-indigo-700 text-white' : 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'}`}>
+            <BarChart3 className="h-4 w-4 shrink-0" />{!isCollapsed && <span>Rekap Penilaian</span>}
+          </button>}
         </div>}
 
         {/* Section: Aksi & Pembuatan Soal */}
@@ -260,6 +271,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {!isCollapsed && <span className="ml-2.5 truncate">Validasi Mutu AI</span>}
             </button>
           )}
+
+          {onOpenReviseExam && <button
+            onClick={() => { onOpenReviseExam(); if (isMobileOpen) onMobileClose(); }}
+            title="Rombak Soal AI dengan pratinjau perubahan"
+            className={`flex w-full items-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 hover:bg-indigo-100 ${isCollapsed ? 'justify-center p-2' : 'px-2.5 py-1.5 text-xs font-semibold'}`}>
+            <Sparkles className="h-4 w-4 shrink-0 text-indigo-700" />{!isCollapsed && <span className="ml-2.5 truncate">Rombak Soal AI</span>}
+          </button>}
 
           {/* Acak Soal Paket B */}
           <button

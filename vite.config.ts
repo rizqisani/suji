@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    define: {
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')).version),
+    },
     plugins: [react(), tailwindcss(), {
       name: 'bundle-pdfjs-assets',
       apply: 'build',

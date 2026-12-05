@@ -5,6 +5,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Server } from 'node:http';
 import { GoogleGenAI, Type } from '@google/genai';
+import { registerExamRevision } from './src/server/examRevision.ts';
+import { registerGradingDashboard } from './src/server/gradingDashboard.ts';
 import { gatewayUserContent } from './src/server/aiVision.ts';
 import { visionModelError } from './src/utils/visionModel.ts';
 import { gatewayErrorMessage } from './src/utils/apiErrors.ts';
@@ -2432,6 +2434,17 @@ registerGradingRoutes(app, async (req, questions, pages, signal, mode) => {
   const response = 'baseUrl' in ai
     ? await generateWithAiGateway(ai, { contents, config }, signal)
     : await ai.models.generateContent({ model: getActiveModelOrder()[0], contents, config });
+  return parseAiJsonResponse(response.text || '');
+});
+
+registerGradingDashboard(app);
+
+registerExamRevision(app, async (req, payload, signal) => {
+  const ai = getAiClient(req);
+  const config = { ...payload.config, abortSignal: signal, systemInstruction: `${payload.config.systemInstruction}\n${MULTI_SELECT_GUIDANCE}\n${MATCHING_GUIDANCE}\nRumus matematika memakai LaTeX $...$ atau $$...$$. Escape backslash dengan benar dalam JSON.` };
+  const response = 'baseUrl' in ai
+    ? await generateWithAiGateway(ai, { ...payload, config }, signal)
+    : await ai.models.generateContent({ model: getActiveModelOrder()[0], contents: payload.contents, config });
   return parseAiJsonResponse(response.text || '');
 });
 

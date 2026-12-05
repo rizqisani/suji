@@ -86,7 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-base font-black tracking-tight text-slate-900">
-                SI-UJIAN <span className="text-blue-700 font-extrabold text-xs">v3.0</span>
+                SI-UJIAN <span className="text-blue-700 font-extrabold text-xs">v{import.meta.env.VITE_APP_VERSION}</span>
               </h1>
               <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full border border-blue-200">
                 Resmi PSAS · STS · PSAJ · AM

@@ -32,8 +32,11 @@ import { Sidebar } from './components/Sidebar';
 import { AiValidateExamModal } from './components/AiValidateExamModal';
 import { AiEditQuestionModal, EditableQuestionItem } from './components/AiEditQuestionModal';
 import { AiGatewaySettingsModal } from './components/AiGatewaySettingsModal';
+import { AiReviseExamModal } from './components/AiReviseExamModal';
+import { examRevisionFingerprint, saveExamRevision } from './utils/examRevision';
 import { LoginScreen } from './components/LoginScreen';
-import { AiGatewayConfig, loadAiGatewayConfig } from './utils/apiHelper';
+import { AiGatewayConfig, loadAiGatewayConfig, parseApiResponse } from './utils/apiHelper';
+import type { GradingRecord } from './types/grading';
 import { APP_STATE_CHANGED_EVENT } from './utils/appStateEvents';
 import { initializeAppState, syncAppState } from './utils/appStateSync';
 import {
@@ -42,6 +45,7 @@ import {
 
 const isDesktopApp = import.meta.env.MODE === 'desktop';
 const GradingWorkspace = lazy(() => import('./components/GradingWorkspace'));
+const GradingDashboard = lazy(() => import('./components/GradingDashboard'));
 
 export default function App() {
   const [authStatus, setAuthStatus] = useState<'loading' | 'login' | 'ready'>('loading');
@@ -54,7 +58,8 @@ export default function App() {
     loadAiGatewayConfig()
   );
   const [activeTab, setActiveTab] = useState<ViewTab>('naskah');
-  const [workspace, setWorkspace] = useState<'documents' | 'grading'>('documents');
+  const [workspace, setWorkspace] = useState<'documents' | 'grading' | 'dashboard'>('documents');
+  const [gradingInitialRecord, setGradingInitialRecord] = useState<GradingRecord | null>(null);
   const [gradingDirty, setGradingDirty] = useState(false);
 
   const openDocumentAction = (action: () => void) => {
@@ -73,6 +78,7 @@ export default function App() {
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isAiGatewaySettingsOpen, setIsAiGatewaySettingsOpen] = useState(false);
   const [isValidateModalOpen, setIsValidateModalOpen] = useState(false);
+  const [isReviseExamOpen, setIsReviseExamOpen] = useState(false);
   const [auditEditTarget, setAuditEditTarget] = useState<EditableQuestionItem | null>(null);
   const [auditEditInstruction, setAuditEditInstruction] = useState('');
 
@@ -430,7 +436,9 @@ export default function App() {
           activeTab={activeTab}
           onTabChange={(tab) => openDocumentAction(() => setActiveTab(tab))}
           isGradingActive={workspace === 'grading'}
-          onOpenGrading={() => setWorkspace('grading')}
+          onOpenGrading={() => { if (workspace !== 'grading') setGradingInitialRecord(null); setWorkspace('grading'); }}
+          isDashboardActive={workspace === 'dashboard'}
+          onOpenDashboard={() => openDocumentAction(() => setWorkspace('dashboard'))}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapse={handleToggleSidebar}
           onOpenGenerator={() => openDocumentAction(() => setIsGeneratorOpen(true))}
@@ -440,6 +448,7 @@ export default function App() {
           onShuffleExam={() => openDocumentAction(handleShuffleToPaketB)}
           onOpenSingleQuestionModal={() => openDocumentAction(() => setIsSingleQuestionModalOpen(true))}
           onOpenValidateModal={() => openDocumentAction(() => setIsValidateModalOpen(true))}
+          onOpenReviseExam={() => openDocumentAction(() => setIsReviseExamOpen(true))}
           savedCount={exams.length}
           isMobileOpen={isMobileSidebarOpen}
           onMobileClose={() => setIsMobileSidebarOpen(false)}
@@ -474,7 +483,19 @@ export default function App() {
         <div className="flex-1 min-h-0 overflow-y-auto">
           {/* Main Content Area */}
           <main className="flex-1 max-w-7xl mx-auto w-full p-2 sm:p-4 space-y-3">
-            {workspace === 'grading' && <Suspense fallback={<div className="p-8 text-center text-slate-500">Memuat pemeriksaan jawaban…</div>}><GradingWorkspace key={currentExam.id} exam={currentExam} onDirtyChange={setGradingDirty} /></Suspense>}
+            {workspace === 'grading' && <Suspense fallback={<div className="p-8 text-center text-slate-500">Memuat pemeriksaan jawaban…</div>}><GradingWorkspace key={`${currentExam.id}:${gradingInitialRecord?.id || ''}`} exam={currentExam} initialRecord={gradingInitialRecord} onDirtyChange={setGradingDirty} onOpenDashboard={() => openDocumentAction(() => setWorkspace('dashboard'))} /></Suspense>}
+            {workspace === 'dashboard' && <Suspense fallback={<div className="p-8 text-center text-slate-500">Memuat rekap penilaian…</div>}><GradingDashboard
+              onStartGrading={() => { setGradingInitialRecord(null); setWorkspace('grading'); }}
+              onOpenRecord={async (summary, signal) => {
+                const { record } = await parseApiResponse<{ record: GradingRecord }>(await fetch(`/api/grading-records/${encodeURIComponent(summary.id)}`, { signal }));
+                if (signal.aborted) return;
+                const reference = loadSavedExams().find((exam) => exam.id === record.examId) || {
+                  ...SAMPLE_EXAMS[0], id: record.examId,
+                  examSummary: { ...SAMPLE_EXAMS[0].examSummary, title: record.examTitle, subject: record.subject, grade: record.grade },
+                  multipleChoice: [], complexMultipleChoice: [], matching: [], shortAnswer: [], essay: [],
+                };
+                setCurrentExam(reference); setGradingInitialRecord(record); setGradingDirty(false); setWorkspace('grading');
+              }} /></Suspense>}
             {workspace === 'documents' && <>
             {/* Dynamic Document View based on Active Tab */}
             {activeTab === 'naskah' && (
@@ -652,6 +673,14 @@ export default function App() {
         initialInstruction={auditEditInstruction}
         onApplyRevised={handleApplyAuditQuestionRevision}
       />
+
+      {isReviseExamOpen && <AiReviseExamModal exam={currentExam} onClose={() => setIsReviseExamOpen(false)}
+        onSave={(source, revised, mode) => {
+          if (examRevisionFingerprint(currentExam) !== examRevisionFingerprint(source)) throw new Error('Naskah acuan berubah. Buka ulang Rombak Soal.');
+          const saved = saveExamRevision(source, revised, mode);
+          setExams(loadSavedExams()); setCurrentExam(saved); setActiveTab('naskah');
+          showToast(mode === 'copy' ? 'Hasil rombak AI disimpan sebagai naskah baru.' : 'Revisi diterapkan. Naskah asli tersedia sebagai cadangan di Bank Soal.');
+        }} />}
 
       <AiGatewaySettingsModal
         isOpen={isAiGatewaySettingsOpen}
