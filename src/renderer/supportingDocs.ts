@@ -1,3 +1,7 @@
+import { buildMatchingLayout, getMatchingNumberRangeLabel, getMatchingSlotCount, matchingMaxScore } from '../utils/matchingLayout.ts';
+import { mathTextRuns } from './mathDocx.ts';
+import { cmcMaxScore, cmcScoringGuidance, multiSelectRubric } from '../utils/multiSelectScoring.ts';
+import { splitMathLines } from '../utils/mathText.ts';
 import {
   Document,
   Paragraph,
@@ -15,6 +19,7 @@ import {
   VerticalAlign,
   ImageRun,
   TableLayoutType,
+  type ParagraphChild,
 } from 'docx';
 import type { ExamPackage, SchoolKopConfig } from '../types/exam.ts';
 import { processLogoToPng } from './imageHelper.ts';
@@ -107,15 +112,15 @@ function createMultilineParagraphs(
 ): Paragraph[] {
   const { indentLeft = 0, size = 19, bold = false, italics = false, before = 0, after = 30, prefix, prefixBold = true } = opts;
   const normalized = (text || '').replace(/\r\n/g, '\n');
-  const lines = normalized.split(/\n+/).filter((l, idx) => idx === 0 || l.trim().length > 0);
+  const lines = splitMathLines(normalized).filter((l, idx) => idx === 0 || l.trim().length > 0);
   if (lines.length === 0) lines.push('');
 
   return lines.map((line, idx) => {
-    const runs: TextRun[] = [];
+    const runs: ParagraphChild[] = [];
     if (idx === 0 && prefix) {
-      runs.push(new TextRun({ text: prefix, font: MAIN_FONT, size, bold: prefixBold }));
+      runs.push(...mathTextRuns({ text: prefix, font: MAIN_FONT, size, bold: prefixBold }));
     }
-    runs.push(new TextRun({ text: idx === 0 ? line : line.trim(), font: MAIN_FONT, size, bold, italics }));
+    runs.push(...mathTextRuns({ text: idx === 0 ? line : line.trim(), font: MAIN_FONT, size, bold, italics }));
 
     return new Paragraph({
       indent: indentLeft > 0 ? { left: indentLeft } : undefined,
@@ -161,7 +166,7 @@ async function createKopSection(
         alignment: AlignmentType.CENTER,
         spacing: { before: 0, after: compact ? 15 : 25, line: 230 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: safeKop.govermentHeader1.trim().toUpperCase(),
             font: MAIN_FONT,
             size: compact ? 18 : 20,
@@ -177,7 +182,7 @@ async function createKopSection(
         alignment: AlignmentType.CENTER,
         spacing: { before: 0, after: compact ? 15 : 30, line: 230 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: safeKop.govermentHeader2.trim().toUpperCase(),
             font: MAIN_FONT,
             size: compact ? 20 : 22,
@@ -193,7 +198,7 @@ async function createKopSection(
         alignment: AlignmentType.CENTER,
         spacing: { before: 0, after: compact ? 15 : 25, line: 230 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: safeKop.subHeader.trim().toUpperCase(),
             font: MAIN_FONT,
             size: compact ? 17 : 19,
@@ -209,7 +214,7 @@ async function createKopSection(
         alignment: AlignmentType.CENTER,
         spacing: { before: compact ? 10 : 15, after: compact ? 20 : 30, line: 250 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: safeKop.schoolName.trim().toUpperCase(),
             font: MAIN_FONT,
             size: compact ? 24 : 26,
@@ -225,7 +230,7 @@ async function createKopSection(
         alignment: AlignmentType.CENTER,
         spacing: { before: 0, after: compact ? 10 : 20, line: 210 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: safeKop.accreditation.trim(),
             font: MAIN_FONT,
             size: compact ? 16 : 17,
@@ -245,7 +250,7 @@ async function createKopSection(
         alignment: AlignmentType.CENTER,
         spacing: { before: 0, after: compact ? 20 : 40, line: 210 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: addr || 'Jl. Pendidikan Nasional • Website: sekolah.sch.id',
             font: MAIN_FONT,
             size: compact ? 16 : 18,
@@ -379,7 +384,7 @@ function createSignatureBlock(kopConfig: SchoolKopConfig, widthDxa: number = CON
                 spacing: { before: 700, after: 40 },
                 alignment: AlignmentType.CENTER,
                 children: [
-                  new TextRun({
+                  ...mathTextRuns({
                     text: kopConfig.headmasterName || '...........................................',
                     font: MAIN_FONT,
                     size: 20,
@@ -393,7 +398,7 @@ function createSignatureBlock(kopConfig: SchoolKopConfig, widthDxa: number = CON
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
                       children: [
-                        new TextRun({
+                        ...mathTextRuns({
                           text: `NIP. ${headmasterNip}`,
                           font: MAIN_FONT,
                           size: 19,
@@ -411,7 +416,7 @@ function createSignatureBlock(kopConfig: SchoolKopConfig, widthDxa: number = CON
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 children: [
-                  new TextRun({ text: dateLine, font: MAIN_FONT, size: 20 }),
+                  ...mathTextRuns({ text: dateLine, font: MAIN_FONT, size: 20 }),
                 ],
               }),
               new Paragraph({
@@ -424,7 +429,7 @@ function createSignatureBlock(kopConfig: SchoolKopConfig, widthDxa: number = CON
                 spacing: { before: 700, after: 40 },
                 alignment: AlignmentType.CENTER,
                 children: [
-                  new TextRun({
+                  ...mathTextRuns({
                     text: kopConfig.teacherName || '...........................................',
                     font: MAIN_FONT,
                     size: 20,
@@ -438,7 +443,7 @@ function createSignatureBlock(kopConfig: SchoolKopConfig, widthDxa: number = CON
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
                       children: [
-                        new TextRun({
+                        ...mathTextRuns({
                           text: `NIP. ${teacherNip}`,
                           font: MAIN_FONT,
                           size: 19,
@@ -491,7 +496,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
       alignment: AlignmentType.CENTER,
       spacing: { before: 0, after: 160 },
       children: [
-        new TextRun({
+        ...mathTextRuns({
           text: `${safeExamTitle(examSummary)} - TAHUN AJARAN ${safeAcademicYear(examSummary)}`,
           font: MAIN_FONT,
           size: 21,
@@ -504,11 +509,11 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
       spacing: { before: 0, after: 200 },
       children: [
         new TextRun({ text: 'Mata Pelajaran: ', font: MAIN_FONT, size: 20, bold: true }),
-        new TextRun({ text: examSummary.subject || 'Mata Pelajaran', font: MAIN_FONT, size: 20 }),
+        ...mathTextRuns({ text: examSummary.subject || 'Mata Pelajaran', font: MAIN_FONT, size: 20 }),
         new TextRun({ text: '   |   Kelas: ', font: MAIN_FONT, size: 20, bold: true }),
-        new TextRun({ text: examSummary.grade || '', font: MAIN_FONT, size: 20 }),
+        ...mathTextRuns({ text: examSummary.grade || '', font: MAIN_FONT, size: 20 }),
         new TextRun({ text: '   |   Alokasi Waktu: ', font: MAIN_FONT, size: 20, bold: true }),
-        new TextRun({ text: examSummary.duration || '', font: MAIN_FONT, size: 20 }),
+        ...mathTextRuns({ text: examSummary.duration || '', font: MAIN_FONT, size: 20 }),
       ],
     })
   );
@@ -523,7 +528,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
         heading: HeadingLevel.HEADING_2,
         spacing: { before: 180, after: 80 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: `${romans[secIdx++]}. KUNCI JAWABAN CEPAT PILIHAN GANDA (KOREKSI KILAT)`,
             font: MAIN_FONT,
             size: 21,
@@ -554,7 +559,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
                   children: [
-                    new TextRun({
+                    ...mathTextRuns({
                       text: item ? `No. ${item.number}` : '',
                       font: MAIN_FONT,
                       size: 18,
@@ -580,7 +585,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
                   children: [
-                    new TextRun({
+                    ...mathTextRuns({
                       text: item ? item.correctAnswer : '',
                       font: MAIN_FONT,
                       size: 22,
@@ -612,7 +617,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
         heading: HeadingLevel.HEADING_2,
         spacing: { before: 240, after: 100 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: `${romans[secIdx++]}. RINCIAN PEMBAHASAN SOAL PILIHAN GANDA`,
             font: MAIN_FONT,
             size: 21,
@@ -627,10 +632,10 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
         new Paragraph({
           spacing: { before: 80, after: 30 },
           children: [
-            new TextRun({ text: `${q.number}. `, font: MAIN_FONT, size: 20, bold: true }),
+            ...mathTextRuns({ text: `${q.number}. `, font: MAIN_FONT, size: 20, bold: true }),
             new TextRun({ text: 'Kunci: ', font: MAIN_FONT, size: 20, bold: true }),
-            new TextRun({ text: `${q.correctAnswer} `, font: MAIN_FONT, size: 20, bold: true, color: '1E3A8A' }),
-            new TextRun({ text: `(Skor: ${q.score ?? 2})`, font: MAIN_FONT, size: 18, italics: true, color: '64748B' }),
+            ...mathTextRuns({ text: `${q.correctAnswer} `, font: MAIN_FONT, size: 20, bold: true, color: '1E3A8A' }),
+            ...mathTextRuns({ text: `(Skor: ${q.score ?? 2})`, font: MAIN_FONT, size: 18, italics: true, color: '64748B' }),
           ],
         }),
         ...createMultilineParagraphs(q.question, { indentLeft: 400, size: 19, after: 50, prefix: 'Soal: ', prefixBold: false }),
@@ -639,7 +644,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
           spacing: { before: 0, after: 100 },
           children: [
             new TextRun({ text: 'Pembahasan: ', font: MAIN_FONT, size: 19, bold: true }),
-            new TextRun({ text: q.explanation || 'Jawaban sesuai dengan konsep materi pembelajaran yang diujikan.', font: MAIN_FONT, size: 19 }),
+            ...mathTextRuns({ text: q.explanation || 'Jawaban sesuai dengan konsep materi pembelajaran yang diujikan.', font: MAIN_FONT, size: 19 }),
           ],
         })
       );
@@ -666,7 +671,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
         heading: HeadingLevel.HEADING_2,
         spacing: { before: 240, after: 100 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: `${romans[secIdx++]}. KUNCI JAWABAN PILIHAN GANDA KOMPLEKS (${pgkSubtitle})`,
             font: MAIN_FONT,
             size: 21,
@@ -700,11 +705,12 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
             spacing: { before: 0, after: 30 },
             children: [
               new TextRun({ text: 'Kunci Jawaban: ', font: MAIN_FONT, size: 19, bold: true }),
-              new TextRun({ text: ansArr.join(', ') || '-', font: MAIN_FONT, size: 19, bold: true, color: '1E3A8A' }),
-              new TextRun({ text: `  (Skor: ${q.score ?? 2})`, font: MAIN_FONT, size: 18, italics: true, color: '64748B' }),
+              ...mathTextRuns({ text: ansArr.join(', ') || '-', font: MAIN_FONT, size: 19, bold: true, color: '1E3A8A' }),
+              ...mathTextRuns({ text: `  (Skor: ${cmcMaxScore(q)})`, font: MAIN_FONT, size: 18, italics: true, color: '64748B' }),
             ],
           })
         );
+        children.push(...createMultilineParagraphs(`Rubrik: ${multiSelectRubric(q)}`, { size: 18, after: 40 }));
         q.options!.forEach((opt) => {
           const isCorrect = ansArr.includes(opt.key.toUpperCase());
           children.push(
@@ -712,14 +718,14 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
               indent: { left: 600 },
               spacing: { before: 0, after: 15 },
               children: [
-                new TextRun({
+                ...mathTextRuns({
                   text: isCorrect ? `[✓] ${opt.key}. ` : `[  ] ${opt.key}. `,
                   font: MAIN_FONT,
                   size: 18,
                   bold: isCorrect,
                   color: isCorrect ? '059669' : '64748B',
                 }),
-                new TextRun({
+                ...mathTextRuns({
                   text: opt.text,
                   font: MAIN_FONT,
                   size: 18,
@@ -738,14 +744,14 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
               indent: { left: 400 },
               spacing: { before: 0, after: 20 },
               children: [
-                new TextRun({
+                ...mathTextRuns({
                   text: `• [${st.isCorrect ? lbl.positive.toUpperCase() : lbl.negative.toUpperCase()}] `,
                   font: MAIN_FONT,
                   size: 19,
                   bold: true,
                   color: st.isCorrect ? '059669' : 'DC2626',
                 }),
-                new TextRun({ text: st.statement, font: MAIN_FONT, size: 19 }),
+                ...mathTextRuns({ text: st.statement, font: MAIN_FONT, size: 19 }),
               ],
             })
           );
@@ -759,7 +765,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
             spacing: { before: 20, after: 80 },
             children: [
               new TextRun({ text: 'Pembahasan: ', font: MAIN_FONT, size: 19, bold: true }),
-              new TextRun({ text: q.explanation, font: MAIN_FONT, size: 19 }),
+              ...mathTextRuns({ text: q.explanation, font: MAIN_FONT, size: 19 }),
             ],
           })
         );
@@ -774,7 +780,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
         heading: HeadingLevel.HEADING_2,
         spacing: { before: 240, after: 100 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: `${romans[secIdx++]}. KUNCI JAWABAN SOAL MENJODOHKAN`,
             font: MAIN_FONT,
             size: 21,
@@ -789,21 +795,21 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
         new Paragraph({
           spacing: { before: 80, after: 40 },
           children: [
-            new TextRun({ text: `${q.number}. `, font: MAIN_FONT, size: 20, bold: true }),
-            new TextRun({ text: q.instruction || 'Pasangan premis dan jawaban:', font: MAIN_FONT, size: 20, bold: true }),
+            ...mathTextRuns({ text: `${getMatchingNumberRangeLabel(q)}. `, font: MAIN_FONT, size: 20, bold: true }),
+            ...mathTextRuns({ text: q.instruction || 'Pasangan premis dan jawaban:', font: MAIN_FONT, size: 20, bold: true }),
           ],
         })
       );
 
-      (q.pairs || []).forEach((p) => {
+      buildMatchingLayout(q).pairAnswers.forEach((p) => {
         children.push(
           new Paragraph({
             indent: { left: 400 },
             spacing: { before: 0, after: 20 },
             children: [
-              new TextRun({ text: `• ${p.premise} `, font: MAIN_FONT, size: 19 }),
+              ...mathTextRuns({ text: `• ${p.premiseLabel}. ${p.premise} `, font: MAIN_FONT, size: 19 }),
               new TextRun({ text: ' ➔  ', font: MAIN_FONT, size: 19, bold: true }),
-              new TextRun({ text: p.match, font: MAIN_FONT, size: 19, bold: true, color: '1E3A8A' }),
+              ...mathTextRuns({ text: `${p.letter}. ${p.match}`, font: MAIN_FONT, size: 19, bold: true, color: '1E3A8A' }),
             ],
           })
         );
@@ -818,7 +824,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
         heading: HeadingLevel.HEADING_2,
         spacing: { before: 240, after: 100 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: `${romans[secIdx++]}. KUNCI JAWABAN ISIAN SINGKAT`,
             font: MAIN_FONT,
             size: 21,
@@ -846,8 +852,8 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
           spacing: { before: 0, after: 30 },
           children: [
             new TextRun({ text: 'Kunci Jawaban: ', font: MAIN_FONT, size: 19, bold: true }),
-            new TextRun({ text: q.expectedAnswer || q.correctAnswer || '', font: MAIN_FONT, size: 20, bold: true, color: '1E3A8A' }),
-            new TextRun({ text: ` (Skor: ${q.score ?? 2})${acceptedText}`, font: MAIN_FONT, size: 18, italics: true }),
+            ...mathTextRuns({ text: q.expectedAnswer || q.correctAnswer || '', font: MAIN_FONT, size: 20, bold: true, color: '1E3A8A' }),
+            ...mathTextRuns({ text: ` (Skor: ${q.score ?? 2})${acceptedText}`, font: MAIN_FONT, size: 18, italics: true }),
           ],
         }),
         ...(q.explanation
@@ -857,7 +863,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
                 spacing: { before: 0, after: 70 },
                 children: [
                   new TextRun({ text: 'Pembahasan: ', font: MAIN_FONT, size: 18, bold: true }),
-                  new TextRun({ text: q.explanation, font: MAIN_FONT, size: 18 }),
+                  ...mathTextRuns({ text: q.explanation, font: MAIN_FONT, size: 18 }),
                 ],
               }),
             ]
@@ -873,7 +879,7 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
         heading: HeadingLevel.HEADING_2,
         spacing: { before: 240, after: 100 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: `${romans[secIdx++]}. PEDOMAN JAWABAN & RUBRIK PENSKORAN URAIAN / ESSAY`,
             font: MAIN_FONT,
             size: 21,
@@ -919,8 +925,8 @@ export async function generateAnswerKeyDocx(exam: ExamPackage): Promise<Document
               indent: { left: 600 },
               spacing: { before: 0, after: 20 },
               children: [
-                new TextRun({ text: `• ${r.criteria} `, font: MAIN_FONT, size: 18 }),
-                new TextRun({ text: `(Skor: ${r.points})`, font: MAIN_FONT, size: 18, bold: true, color: '059669' }),
+                ...mathTextRuns({ text: `• ${r.criteria} `, font: MAIN_FONT, size: 18 }),
+                ...mathTextRuns({ text: `(Skor: ${r.points})`, font: MAIN_FONT, size: 18, bold: true, color: '059669' }),
               ],
             })
           );
@@ -984,7 +990,7 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
       alignment: AlignmentType.CENTER,
       spacing: { before: 0, after: 160 },
       children: [
-        new TextRun({
+        ...mathTextRuns({
           text: `${safeExamTitle(examSummary)} - TAHUN AJARAN ${safeAcademicYear(examSummary)}`,
           font: MAIN_FONT,
           size: 21,
@@ -1011,25 +1017,25 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
       new TableRow({
         children: [
           new TableCell({ width: { size: idW1, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: 'Satuan Pendidikan', font: MAIN_FONT, size: 19, bold: true })] })] }),
-          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: `: ${kopConfig.schoolName}`, font: MAIN_FONT, size: 19 })] })] }),
+          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [...mathTextRuns({ text: `: ${kopConfig.schoolName}`, font: MAIN_FONT, size: 19 })] })] }),
           new TableCell({ width: { size: idW1, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: 'Alokasi Waktu', font: MAIN_FONT, size: 19, bold: true })] })] }),
-          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: `: ${examSummary.duration}`, font: MAIN_FONT, size: 19 })] })] }),
+          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [...mathTextRuns({ text: `: ${examSummary.duration}`, font: MAIN_FONT, size: 19 })] })] }),
         ],
       }),
       new TableRow({
         children: [
           new TableCell({ width: { size: idW1, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: 'Mata Pelajaran', font: MAIN_FONT, size: 19, bold: true })] })] }),
-          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: `: ${examSummary.subject}`, font: MAIN_FONT, size: 19 })] })] }),
+          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [...mathTextRuns({ text: `: ${examSummary.subject}`, font: MAIN_FONT, size: 19 })] })] }),
           new TableCell({ width: { size: idW1, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: 'Jumlah Butir Soal', font: MAIN_FONT, size: 19, bold: true })] })] }),
-          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: `: ${multipleChoice.length + complexMultipleChoice.length + matching.length + shortAnswer.length + essay.length} Butir`, font: MAIN_FONT, size: 19 })] })] }),
+          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [...mathTextRuns({ text: `: ${multipleChoice.length + complexMultipleChoice.length + matching.length + shortAnswer.length + essay.length} Butir`, font: MAIN_FONT, size: 19 })] })] }),
         ],
       }),
       new TableRow({
         children: [
           new TableCell({ width: { size: idW1, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: 'Kelas / Fase', font: MAIN_FONT, size: 19, bold: true })] })] }),
-          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: `: ${examSummary.grade}`, font: MAIN_FONT, size: 19 })] })] }),
+          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [...mathTextRuns({ text: `: ${examSummary.grade}`, font: MAIN_FONT, size: 19 })] })] }),
           new TableCell({ width: { size: idW1, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: 'Kurikulum Acuan', font: MAIN_FONT, size: 19, bold: true })] })] }),
-          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [new TextRun({ text: `: ${examSummary.curriculum}`, font: MAIN_FONT, size: 19 })] })] }),
+          new TableCell({ width: { size: idW2, type: WidthType.DXA }, borders: borderNone, children: [new Paragraph({ children: [...mathTextRuns({ text: `: ${examSummary.curriculum}`, font: MAIN_FONT, size: 19 })] })] }),
         ],
       }),
     ],
@@ -1053,7 +1059,7 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              children: [new TextRun({ text: h, font: MAIN_FONT, size: 18, bold: true })],
+              children: [...mathTextRuns({ text: h, font: MAIN_FONT, size: 18, bold: true })],
             }),
           ],
         })
@@ -1068,20 +1074,20 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
     indikator: string,
     level: string,
     bentuk: string,
-    noSoal: number,
+    noSoal: number | string,
     skor: number
   ) => {
     matrixTableRows.push(
       new TableRow({
         children: [
-          new TableCell({ width: { size: colWidths[0], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(rowIdx++), font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[1], type: WidthType.DXA }, children: [new Paragraph({ children: [new TextRun({ text: examSummary.subject, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[2], type: WidthType.DXA }, children: [new Paragraph({ children: [new TextRun({ text: materi, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[3], type: WidthType.DXA }, children: [new Paragraph({ children: [new TextRun({ text: indikator, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[4], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: level, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[5], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: bentuk, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[6], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(noSoal), font: MAIN_FONT, size: 18, bold: true })] })] }),
-          new TableCell({ width: { size: colWidths[7], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(skor), font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[0], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(rowIdx++), font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[1], type: WidthType.DXA }, children: [new Paragraph({ children: [...mathTextRuns({ text: examSummary.subject, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[2], type: WidthType.DXA }, children: [new Paragraph({ children: [...mathTextRuns({ text: materi, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[3], type: WidthType.DXA }, children: [new Paragraph({ children: [...mathTextRuns({ text: indikator, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[4], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: level, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[5], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: bentuk, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[6], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(noSoal), font: MAIN_FONT, size: 18, bold: true })] })] }),
+          new TableCell({ width: { size: colWidths[7], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(skor), font: MAIN_FONT, size: 18 })] })] }),
         ],
       })
     );
@@ -1091,10 +1097,10 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
     addMatrixRow(resolveQuestionMaterialScope(q, examSummary.subject), q.indicator || 'Peserta didik dapat menentukan jawaban yang benar berdasarkan stimulus/soal yang disajikan.', q.cognitiveLevel || 'L2 (C3)', getMcVariantBadgeLabel(q), q.number, q.score ?? 2);
   });
   complexMultipleChoice.forEach((q) => {
-    addMatrixRow(resolveQuestionMaterialScope(q, examSummary.subject), q.indicator || 'Peserta didik dapat menganalisis pernyataan majemuk dengan tepat.', q.cognitiveLevel || 'L3 (C4)', getCmcVariantBadgeLabel(q), q.number, q.score ?? 3);
+    addMatrixRow(resolveQuestionMaterialScope(q, examSummary.subject), q.indicator || 'Peserta didik dapat menganalisis pernyataan majemuk dengan tepat.', q.cognitiveLevel || 'L3 (C4)', getCmcVariantBadgeLabel(q), q.number, cmcMaxScore(q));
   });
   matching.forEach((q) => {
-    addMatrixRow(resolveQuestionMaterialScope(q, examSummary.subject), q.indicator || 'Peserta didik dapat memasangkan konsep premis dengan respon yang sesuai.', q.cognitiveLevel || 'L2 (C3)', 'Menjodohkan', q.number, q.score ?? 4);
+    addMatrixRow(resolveQuestionMaterialScope(q, examSummary.subject), q.indicator || 'Peserta didik dapat memasangkan konsep premis dengan respon yang sesuai.', q.cognitiveLevel || 'L2 (C3)', 'Menjodohkan', getMatchingNumberRangeLabel(q), matchingMaxScore(q));
   });
   shortAnswer.forEach((q) => {
     addMatrixRow(resolveQuestionMaterialScope(q, examSummary.subject), q.indicator || 'Peserta didik dapat mengisi konsep atau istilah penting dengan tepat.', q.cognitiveLevel || 'L1 (C2)', 'Isian Singkat', q.number, q.score ?? 2);
@@ -1173,7 +1179,7 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
       alignment: AlignmentType.CENTER,
       spacing: { before: 0, after: 200 },
       children: [
-        new TextRun({
+        ...mathTextRuns({
           text: `${safeExamTitle(examSummary)} - ${safeSubject(examSummary)} (${safeGrade(examSummary)})`,
           font: MAIN_FONT,
           size: 21,
@@ -1188,8 +1194,8 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
   const compHeaders = ['No', 'Bentuk Soal', 'Jumlah Soal', 'Skor per Soal', 'Total Skor Maks', 'Bobot Penilaian'];
 
   const mcTotal = multipleChoice.reduce((a, b) => a + (b.score ?? 2), 0);
-  const cmcTotal = complexMultipleChoice.reduce((a, b) => a + (b.score ?? 3), 0);
-  const mTotal = matching.reduce((a, b) => a + (b.score ?? 4), 0);
+  const cmcTotal = complexMultipleChoice.reduce((a, b) => a + cmcMaxScore(b), 0);
+  const mTotal = matching.reduce((a, b) => a + matchingMaxScore(b), 0);
   const saTotal = shortAnswer.reduce((a, b) => a + (b.score ?? 2), 0);
   const esTotal = essay.reduce((a, b) => a + (b.score ?? 10), 0);
   const grandTotal = mcTotal + cmcTotal + mTotal + saTotal + esTotal;
@@ -1208,7 +1214,7 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
     activeSections.push({
       label: 'Pilihan Ganda Kompleks',
       count: complexMultipleChoice.length,
-      perItem: formatScoreRange(complexMultipleChoice, 3, 'Proporsional per butir'),
+      perItem: formatScoreRange(complexMultipleChoice.map((q) => ({ ...q, score: cmcMaxScore(q) })), 3, 'Proporsional per butir'),
       total: cmcTotal,
       weight: scoringGuidelines.complexMcWeight ?? 0,
     });
@@ -1216,8 +1222,8 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
   if (matching.length > 0) {
     activeSections.push({
       label: 'Menjodohkan',
-      count: matching.length,
-      perItem: formatScoreRange(matching, 4, 'Sesuai pasangan'),
+      count: matching.reduce((sum, q) => sum + getMatchingSlotCount(q), 0),
+      perItem: formatScoreRange(matching.map((q) => ({ ...q, score: matchingMaxScore(q) / getMatchingSlotCount(q) })), 4, 'Sesuai pasangan'),
       total: mTotal,
       weight: scoringGuidelines.matchingWeight ?? 0,
     });
@@ -1251,7 +1257,7 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
           width: { size: compCols[i], type: WidthType.DXA },
           shading: { type: ShadingType.CLEAR, fill: 'E2E8F0' },
           verticalAlign: VerticalAlign.CENTER,
-          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: h, font: MAIN_FONT, size: 18, bold: true })] })],
+          children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: h, font: MAIN_FONT, size: 18, bold: true })] })],
         })
       ),
     }),
@@ -1259,20 +1265,20 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
       (sec, idx) =>
         new TableRow({
           children: [
-            new TableCell({ width: { size: compCols[0], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(idx + 1), font: MAIN_FONT, size: 18 })] })] }),
-            new TableCell({ width: { size: compCols[1], type: WidthType.DXA }, children: [new Paragraph({ children: [new TextRun({ text: sec.label, font: MAIN_FONT, size: 18 })] })] }),
-            new TableCell({ width: { size: compCols[2], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `${sec.count} butir`, font: MAIN_FONT, size: 18 })] })] }),
-            new TableCell({ width: { size: compCols[3], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: sec.perItem, font: MAIN_FONT, size: 18 })] })] }),
-            new TableCell({ width: { size: compCols[4], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(sec.total), font: MAIN_FONT, size: 18, bold: true })] })] }),
-            new TableCell({ width: { size: compCols[5], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `${sec.weight}%`, font: MAIN_FONT, size: 18 })] })] }),
+            new TableCell({ width: { size: compCols[0], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(idx + 1), font: MAIN_FONT, size: 18 })] })] }),
+            new TableCell({ width: { size: compCols[1], type: WidthType.DXA }, children: [new Paragraph({ children: [...mathTextRuns({ text: sec.label, font: MAIN_FONT, size: 18 })] })] }),
+            new TableCell({ width: { size: compCols[2], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: `${sec.count} butir`, font: MAIN_FONT, size: 18 })] })] }),
+            new TableCell({ width: { size: compCols[3], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: sec.perItem, font: MAIN_FONT, size: 18 })] })] }),
+            new TableCell({ width: { size: compCols[4], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(sec.total), font: MAIN_FONT, size: 18, bold: true })] })] }),
+            new TableCell({ width: { size: compCols[5], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: `${sec.weight}%`, font: MAIN_FONT, size: 18 })] })] }),
           ],
         })
     ),
     new TableRow({
       children: [
         new TableCell({ columnSpan: 4, width: { size: compCols[0] + compCols[1] + compCols[2] + compCols[3], type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' }, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'TOTAL SKOR MAKSIMAL:  ', font: MAIN_FONT, size: 19, bold: true })] })] }),
-        new TableCell({ width: { size: compCols[4], type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(grandTotal), font: MAIN_FONT, size: 20, bold: true, color: '1E3A8A' })] })] }),
-        new TableCell({ width: { size: compCols[5], type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `${totalWeight || 100}%`, font: MAIN_FONT, size: 20, bold: true })] })] }),
+        new TableCell({ width: { size: compCols[4], type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(grandTotal), font: MAIN_FONT, size: 20, bold: true, color: '1E3A8A' })] })] }),
+        new TableCell({ width: { size: compCols[5], type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: `${totalWeight || 100}%`, font: MAIN_FONT, size: 20, bold: true })] })] }),
       ],
     }),
   ];
@@ -1298,7 +1304,7 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
       indent: { left: 400 },
       spacing: { before: 0, after: 60 },
       children: [
-        new TextRun({
+        ...mathTextRuns({
           text: scoringGuidelines.formula || 'Nilai Akhir (NA) = (Total Skor Perolehan / Total Skor Maksimal) x 100',
           font: MAIN_FONT,
           size: 21,
@@ -1309,7 +1315,7 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
     })
   );
 
-  if (scoringGuidelines.complexMcPartialCredit) {
+  if (cmcScoringGuidance(complexMultipleChoice, scoringGuidelines.complexMcPartialCredit)) {
     children.push(
       new Paragraph({
         spacing: { before: 120, after: 40 },
@@ -1321,7 +1327,7 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
         indent: { left: 400 },
         spacing: { before: 0, after: 60 },
         children: [
-          new TextRun({ text: scoringGuidelines.complexMcPartialCredit, font: MAIN_FONT, size: 19 }),
+          ...mathTextRuns({ text: cmcScoringGuidance(complexMultipleChoice, scoringGuidelines.complexMcPartialCredit), font: MAIN_FONT, size: 19 }),
         ],
       })
     );
@@ -1356,8 +1362,8 @@ export async function generateRubrikDocx(exam: ExamPackage): Promise<Document> {
             indent: { left: 400 },
             spacing: { before: 0, after: 20 },
             children: [
-              new TextRun({ text: `• ${r.criteria}  ➔  `, font: MAIN_FONT, size: 18 }),
-              new TextRun({ text: `Skor ${r.points}`, font: MAIN_FONT, size: 18, bold: true, color: '059669' }),
+              ...mathTextRuns({ text: `• ${r.criteria}  ➔  `, font: MAIN_FONT, size: 18 }),
+              ...mathTextRuns({ text: `Skor ${r.points}`, font: MAIN_FONT, size: 18, bold: true, color: '059669' }),
             ],
           })
         );
@@ -1419,7 +1425,7 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
       alignment: AlignmentType.CENTER,
       spacing: { before: 0, after: 200 },
       children: [
-        new TextRun({
+        ...mathTextRuns({
           text: `${safeExamTitle(examSummary)} - TAHUN AJARAN ${safeAcademicYear(examSummary)}`,
           font: MAIN_FONT,
           size: 21,
@@ -1434,7 +1440,7 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
 
   const pushCard = (
     bentuk: string,
-    number: number,
+    number: number | string,
     cognitiveLevel: string | undefined,
     kunciLabel: string,
     indicator: string | undefined,
@@ -1462,12 +1468,12 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
             new TableCell({
               width: { size: cardCol2, type: WidthType.DXA },
               children: [
-                new Paragraph({ children: [new TextRun({ text: `: ${examSummary.subject}`, font: MAIN_FONT, size: 18 })] }),
-                new Paragraph({ children: [new TextRun({ text: `: ${examSummary.grade} / ${examSummary.semester}`, font: MAIN_FONT, size: 18 })] }),
-                new Paragraph({ children: [new TextRun({ text: `: ${bentuk}`, font: MAIN_FONT, size: 18 })] }),
-                new Paragraph({ children: [new TextRun({ text: `: ${number}`, font: MAIN_FONT, size: 18, bold: true })] }),
-                new Paragraph({ children: [new TextRun({ text: `: ${cognitiveLevel || 'L2 (Aplikasi)'}`, font: MAIN_FONT, size: 18 })] }),
-                new Paragraph({ children: [new TextRun({ text: `: ${kunciLabel}`, font: MAIN_FONT, size: 18, bold: true, color: '1E3A8A' })] }),
+                new Paragraph({ children: [...mathTextRuns({ text: `: ${examSummary.subject}`, font: MAIN_FONT, size: 18 })] }),
+                new Paragraph({ children: [...mathTextRuns({ text: `: ${examSummary.grade} / ${examSummary.semester}`, font: MAIN_FONT, size: 18 })] }),
+                new Paragraph({ children: [...mathTextRuns({ text: `: ${bentuk}`, font: MAIN_FONT, size: 18 })] }),
+                new Paragraph({ children: [...mathTextRuns({ text: `: ${number}`, font: MAIN_FONT, size: 18, bold: true })] }),
+                new Paragraph({ children: [...mathTextRuns({ text: `: ${cognitiveLevel || 'L2 (Aplikasi)'}`, font: MAIN_FONT, size: 18 })] }),
+                new Paragraph({ children: [...mathTextRuns({ text: `: ${kunciLabel}`, font: MAIN_FONT, size: 18, bold: true, color: '1E3A8A' })] }),
               ],
             }),
           ],
@@ -1485,7 +1491,7 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
                 new Paragraph({
                   indent: { left: 200 },
                   spacing: { before: 0, after: 60 },
-                  children: [new TextRun({ text: indicator || 'Peserta didik dapat menganalisis dan menyelesaikan soal sesuai indikator.', font: MAIN_FONT, size: 18, italics: true })],
+                  children: [...mathTextRuns({ text: indicator || 'Peserta didik dapat menganalisis dan menyelesaikan soal sesuai indikator.', font: MAIN_FONT, size: 18, italics: true })],
                 }),
                 new Paragraph({
                   spacing: { before: 40, after: 40 },
@@ -1501,7 +1507,7 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
                       new Paragraph({
                         indent: { left: 200 },
                         spacing: { before: 0, after: 40 },
-                        children: [new TextRun({ text: explanation, font: MAIN_FONT, size: 18 })],
+                        children: [...mathTextRuns({ text: explanation, font: MAIN_FONT, size: 18 })],
                       }),
                     ]
                   : []),
@@ -1526,8 +1532,8 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
             indent: { left: 400 },
             spacing: { before: 0, after: 20 },
             children: [
-              new TextRun({ text: `${opt.key}. `, font: MAIN_FONT, size: 18, bold: opt.key === q.correctAnswer }),
-              new TextRun({ text: opt.text, font: MAIN_FONT, size: 18, bold: opt.key === q.correctAnswer }),
+              ...mathTextRuns({ text: `${opt.key}. `, font: MAIN_FONT, size: 18, bold: opt.key === q.correctAnswer }),
+              ...mathTextRuns({ text: opt.text, font: MAIN_FONT, size: 18, bold: opt.key === q.correctAnswer }),
             ],
           })
       ),
@@ -1557,8 +1563,8 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
           indent: { left: 400 },
           spacing: { before: 0, after: 20 },
           children: [
-            new TextRun({ text: `${opt.key}. `, font: MAIN_FONT, size: 18, bold: isCorrect }),
-            new TextRun({ text: opt.text, font: MAIN_FONT, size: 18, bold: isCorrect }),
+            ...mathTextRuns({ text: `${opt.key}. `, font: MAIN_FONT, size: 18, bold: isCorrect }),
+            ...mathTextRuns({ text: opt.text, font: MAIN_FONT, size: 18, bold: isCorrect }),
           ],
         });
       }),
@@ -1568,8 +1574,8 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
             indent: { left: 400 },
             spacing: { before: 0, after: 20 },
             children: [
-              new TextRun({ text: `[${st.isCorrect ? lbl.positive.toUpperCase() : lbl.negative.toUpperCase()}] `, font: MAIN_FONT, size: 18, bold: true }),
-              new TextRun({ text: st.statement, font: MAIN_FONT, size: 18 }),
+              ...mathTextRuns({ text: `[${st.isCorrect ? lbl.positive.toUpperCase() : lbl.negative.toUpperCase()}] `, font: MAIN_FONT, size: 18, bold: true }),
+              ...mathTextRuns({ text: st.statement, font: MAIN_FONT, size: 18 }),
             ],
           })
       ),
@@ -1581,19 +1587,19 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
   matching.forEach((q) => {
     const body: Paragraph[] = [
       ...createMultilineParagraphs(q.instruction, { indentLeft: 200, size: 18, after: 40 }),
-      ...(q.pairs || []).map(
+      ...buildMatchingLayout(q).pairAnswers.map(
         (p) =>
           new Paragraph({
             indent: { left: 400 },
             spacing: { before: 0, after: 20 },
             children: [
-              new TextRun({ text: `• ${p.premise} ➔ `, font: MAIN_FONT, size: 18 }),
-              new TextRun({ text: p.match, font: MAIN_FONT, size: 18, bold: true }),
+              ...mathTextRuns({ text: `• ${p.premiseLabel}. ${p.premise} ➔ `, font: MAIN_FONT, size: 18 }),
+              ...mathTextRuns({ text: `${p.letter}. ${p.match}`, font: MAIN_FONT, size: 18, bold: true }),
             ],
           })
       ),
     ];
-    pushCard('Menjodohkan', q.number, q.cognitiveLevel, 'Sesuai pasangan', q.indicator, body, q.explanation);
+    pushCard('Menjodohkan', getMatchingNumberRangeLabel(q), q.cognitiveLevel, buildMatchingLayout(q).pairAnswers.map((pair) => `${pair.premiseLabel}=${pair.letter}`).join('; '), q.indicator, body, q.explanation);
   });
 
   // Cards for Short Answer
@@ -1607,7 +1613,7 @@ export async function generateKartuSoalDocx(exam: ExamPackage): Promise<Document
               indent: { left: 200 },
               spacing: { before: 0, after: 30 },
               children: [
-                new TextRun({ text: `Variasi jawaban diterima: ${q.acceptedAnswers.join(', ')}`, font: MAIN_FONT, size: 18, italics: true }),
+                ...mathTextRuns({ text: `Variasi jawaban diterima: ${q.acceptedAnswers.join(', ')}`, font: MAIN_FONT, size: 18, italics: true }),
               ],
             }),
           ]
@@ -1679,7 +1685,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
       alignment: AlignmentType.CENTER,
       spacing: { before: 0, after: 120 },
       children: [
-        new TextRun({ text: `${safeExamTitle(examSummary)} - TAHUN AJARAN ${safeAcademicYear(examSummary)}`, font: MAIN_FONT, size: 20, bold: true }),
+        ...mathTextRuns({ text: `${safeExamTitle(examSummary)} - TAHUN AJARAN ${safeAcademicYear(examSummary)}`, font: MAIN_FONT, size: 20, bold: true }),
       ],
     })
   );
@@ -1697,13 +1703,13 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
             children: [
               new Paragraph({ children: [new TextRun({ text: 'Nama Lengkap  : .....................................................', font: MAIN_FONT, size: 19 })] }),
               new Paragraph({ children: [new TextRun({ text: 'Nomor Peserta : .....................................................', font: MAIN_FONT, size: 19 })] }),
-              new Paragraph({ children: [new TextRun({ text: `Kelas / Ruang : ${examSummary.grade} / .......`, font: MAIN_FONT, size: 19 })] }),
+              new Paragraph({ children: [...mathTextRuns({ text: `Kelas / Ruang : ${examSummary.grade} / .......`, font: MAIN_FONT, size: 19 })] }),
             ],
           }),
           new TableCell({
             width: { size: idBoxW, type: WidthType.DXA },
             children: [
-              new Paragraph({ children: [new TextRun({ text: `Mata Pelajaran : ${examSummary.subject}`, font: MAIN_FONT, size: 19 })] }),
+              new Paragraph({ children: [...mathTextRuns({ text: `Mata Pelajaran : ${examSummary.subject}`, font: MAIN_FONT, size: 19 })] }),
               new Paragraph({ children: [new TextRun({ text: 'Hari / Tanggal : .....................................................', font: MAIN_FONT, size: 19 })] }),
               new Paragraph({ children: [new TextRun({ text: 'Tanda Tangan  : .....................................................', font: MAIN_FONT, size: 19 })] }),
             ],
@@ -1725,7 +1731,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
       new Paragraph({
         spacing: { before: 80, after: 60 },
         children: [
-          new TextRun({ text: `${secLetter()}. PILIHAN GANDA (Beri tanda silang X atau hitamkan kotak jawaban):`, font: MAIN_FONT, size: 20, bold: true }),
+          ...mathTextRuns({ text: `${secLetter()}. PILIHAN GANDA (Beri tanda silang X atau hitamkan kotak jawaban):`, font: MAIN_FONT, size: 20, bold: true }),
         ],
       })
     );
@@ -1751,7 +1757,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
             : defaultOptLetters;
         return new Paragraph({
           children: [
-            new TextRun({ text: `${q.number < 10 ? '  ' : ''}${q.number}.   `, font: MAIN_FONT, size: 19, bold: true }),
+            ...mathTextRuns({ text: `${q.number < 10 ? '  ' : ''}${q.number}.   `, font: MAIN_FONT, size: 19, bold: true }),
             ...itemLetters.map((letter: string) => new TextRun({ text: ` [ ${letter} ]  `, font: MAIN_FONT, size: 18 })),
           ],
         });
@@ -1796,7 +1802,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
       new Paragraph({
         spacing: { before: 120, after: 60 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: `${secLetter()}. PILIHAN GANDA KOMPLEKS (${subtitle}):`,
             font: MAIN_FONT,
             size: 20,
@@ -1824,7 +1830,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
           return new Paragraph({
             spacing: { before: 20, after: 20 },
             children: [
-              new TextRun({ text: `${q.number < 10 ? '  ' : ''}${q.number}.   `, font: MAIN_FONT, size: 19, bold: true }),
+              ...mathTextRuns({ text: `${q.number < 10 ? '  ' : ''}${q.number}.   `, font: MAIN_FONT, size: 19, bold: true }),
               ...letters.map((l: string) => new TextRun({ text: ` [ ${l} ]  `, font: MAIN_FONT, size: 18 })),
             ],
           });
@@ -1859,8 +1865,8 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
           new Paragraph({
             spacing: { before: 30, after: 30 },
             children: [
-              new TextRun({ text: `${q.number}.  `, font: MAIN_FONT, size: 19, bold: true }),
-              new TextRun({ text: slots, font: MAIN_FONT, size: 18 }),
+              ...mathTextRuns({ text: `${q.number}.  `, font: MAIN_FONT, size: 19, bold: true }),
+              ...mathTextRuns({ text: slots, font: MAIN_FONT, size: 18 }),
             ],
           })
         );
@@ -1874,20 +1880,20 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
       new Paragraph({
         spacing: { before: 140, after: 60 },
         children: [
-          new TextRun({ text: `${secLetter()}. MENJODOHKAN (Tuliskan huruf premis & pasangan angka romawi):`, font: MAIN_FONT, size: 20, bold: true }),
+          ...mathTextRuns({ text: `${secLetter()}. MENJODOHKAN (Tuliskan kode pilihan untuk setiap premis):`, font: MAIN_FONT, size: 20, bold: true }),
         ],
       })
     );
     matching.forEach((q) => {
-      const pairsText = (q.pairs || [])
-        .map((_, idx) => `${String.fromCharCode(97 + idx)} ➔ ......`)
+      const pairsText = buildMatchingLayout(q).pairAnswers
+        .map((pair) => `${pair.premiseLabel} ➔ ......`)
         .join('     ');
       children.push(
         new Paragraph({
           spacing: { before: 20, after: 30 },
           children: [
-            new TextRun({ text: `${q.number}. `, font: MAIN_FONT, size: 19, bold: true }),
-            new TextRun({ text: pairsText, font: MAIN_FONT, size: 18 }),
+            ...mathTextRuns({ text: `Nomor ${getMatchingNumberRangeLabel(q)}: `, font: MAIN_FONT, size: 19, bold: true }),
+            ...mathTextRuns({ text: pairsText, font: MAIN_FONT, size: 18 }),
           ],
         })
       );
@@ -1900,7 +1906,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
       new Paragraph({
         spacing: { before: 160, after: 60 },
         children: [
-          new TextRun({ text: `${secLetter()}. ISIAN SINGKAT:`, font: MAIN_FONT, size: 20, bold: true }),
+          ...mathTextRuns({ text: `${secLetter()}. ISIAN SINGKAT:`, font: MAIN_FONT, size: 20, bold: true }),
         ],
       })
     );
@@ -1910,7 +1916,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
         new Paragraph({
           spacing: { before: 20, after: 40 },
           children: [
-            new TextRun({ text: `${q.number}. `, font: MAIN_FONT, size: 19, bold: true }),
+            ...mathTextRuns({ text: `${q.number}. `, font: MAIN_FONT, size: 19, bold: true }),
             new TextRun({ text: '....................................................................................................................................................', font: MAIN_FONT, size: 18 }),
           ],
         })
@@ -1924,7 +1930,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
       new Paragraph({
         spacing: { before: 160, after: 60 },
         children: [
-          new TextRun({ text: `${secLetter()}. URAIAN / ESSAY:`, font: MAIN_FONT, size: 20, bold: true }),
+          ...mathTextRuns({ text: `${secLetter()}. URAIAN / ESSAY:`, font: MAIN_FONT, size: 20, bold: true }),
         ],
       })
     );
@@ -1934,7 +1940,7 @@ export async function generateLjsDocx(exam: ExamPackage): Promise<Document> {
         new Paragraph({
           spacing: { before: 30, after: 20 },
           children: [
-            new TextRun({ text: `Jawaban No. ${q.number}:`, font: MAIN_FONT, size: 19, bold: true }),
+            ...mathTextRuns({ text: `Jawaban No. ${q.number}:`, font: MAIN_FONT, size: 19, bold: true }),
           ],
         }),
         new Paragraph({

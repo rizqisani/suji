@@ -1,3 +1,5 @@
+import { mathTextRuns } from './mathDocx.ts';
+import { splitMathLines } from '../utils/mathText.ts';
 import {
   Document,
   Paragraph,
@@ -137,7 +139,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                 alignment: AlignmentType.CENTER,
                 spacing: { before: idx === 0 ? 0 : 20, after: 20, line: 240 },
                 children: [
-                  new TextRun({
+                  ...mathTextRuns({
                     text: b.teks,
                     font: mainFont,
                     size: b.ukuranFont * 2, // half-points
@@ -196,7 +198,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
       alignment: AlignmentType.CENTER,
       spacing: { before: 80, after: 40 },
       children: [
-        new TextRun({
+        ...mathTextRuns({
           text: judulResmi.toUpperCase(),
           font: mainFont,
           size: 24, // 12 pt
@@ -208,7 +210,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
       alignment: AlignmentType.CENTER,
       spacing: { before: 0, after: 120 },
       children: [
-        new TextRun({
+        ...mathTextRuns({
           text: `TAHUN AJARAN ${identitas.tahunAjaran}`,
           font: mainFont,
           size: 21, // 10.5 pt
@@ -293,7 +295,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
       },
       spacing: { before: 20, after: 20, line: 220 },
       children: [
-        new TextRun({
+        ...mathTextRuns({
           text: item,
           font: mainFont,
           size: 18, // 9 pt
@@ -379,7 +381,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
           bottom: { style: BorderStyle.SINGLE, size: 6, color: '000000', space: 2 },
         },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: `${sectionNum}. ${bagian.judul.toUpperCase()}`,
             font: mainFont,
             size: 20, // 10 pt
@@ -424,7 +426,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
         spacing: { before: 20, after: 80 },
         keepNext: true,
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text: instruksiText,
             font: mainFont,
             size: 18, // 9 pt
@@ -468,13 +470,13 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                 keepNext: !isLastOption, // keepNext on all options EXCEPT the last one!
                 keepLines: true,
                 children: [
-                  new TextRun({
+                  ...mathTextRuns({
                     text: `${opt.label}.\t`,
                     font: mainFont,
                     size: 19, // 9.5 pt
                     bold: true,
                   }),
-                  new TextRun({
+                  ...mathTextRuns({
                     text: opt.teks,
                     font: mainFont,
                     size: 19,
@@ -517,13 +519,13 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                     font: mainFont,
                     size: 19,
                   }),
-                  new TextRun({
+                  ...mathTextRuns({
                     text: `${opt.label}.\t`,
                     font: mainFont,
                     size: 19,
                     bold: true,
                   }),
-                  new TextRun({
+                  ...mathTextRuns({
                     text: opt.teks,
                     font: mainFont,
                     size: 19,
@@ -546,7 +548,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                   children: [
                     new Paragraph({
                       spacing: { before: 0, after: 0 },
-                      children: [new TextRun({ text: p.teks, font: mainFont, size: 18 })],
+                      children: [...mathTextRuns({ text: p.teks, font: mainFont, size: 18 })],
                     }),
                   ],
                 }),
@@ -608,7 +610,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
                         spacing: { before: 0, after: 0 },
-                        children: [new TextRun({ text: stmtLabels.positive, font: mainFont, size: 18, bold: true })],
+                        children: [...mathTextRuns({ text: stmtLabels.positive, font: mainFont, size: 18, bold: true })],
                       }),
                     ],
                   }),
@@ -619,7 +621,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
                         spacing: { before: 0, after: 0 },
-                        children: [new TextRun({ text: stmtLabels.negative, font: mainFont, size: 18, bold: true })],
+                        children: [...mathTextRuns({ text: stmtLabels.negative, font: mainFont, size: 18, bold: true })],
                       }),
                     ],
                   }),
@@ -634,7 +636,14 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
         }
       } else if (bagian.tipe === 'menjodohkan') {
         const mItem = item as any;
-        appendMultilineQuestionParagraphs(section2Children, qNum, mItem.teks, {
+        if (mItem.numbering === 'per_pair') {
+          const range = mItem.rangeLabel || `${qNum}–${qNum + mItem.premis.length - 1}`;
+          section2Children.push(new Paragraph({ spacing: { before: 40, after: 40 }, children: [
+            ...mathTextRuns({ text: `Soal Nomor ${range}: `, font: mainFont, size: 20, bold: true }),
+            ...mathTextRuns({ text: mItem.teks, font: mainFont, size: 20 }),
+          ] }));
+          globalQuestionNumber = Math.max(globalQuestionNumber, qNum + mItem.premis.length);
+        } else appendMultilineQuestionParagraphs(section2Children, qNum, mItem.teks, {
           mainFont,
           size: 20,
           hasFollowingContent: true,
@@ -647,7 +656,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
 
         const matchingTable = new Table({
           width: { size: 4900, type: WidthType.DXA },
-          columnWidths: [2450, 2450],
+          columnWidths: [2058, 2842],
           borders: {
             top: borderCell,
             bottom: borderCell,
@@ -660,7 +669,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
             new TableRow({
               children: [
                 new TableCell({
-                  width: { size: 2450, type: WidthType.DXA },
+                  width: { size: 2058, type: WidthType.DXA },
                   shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
                   margins: { top: 60, bottom: 60, left: 80, right: 80 },
                   children: [
@@ -671,7 +680,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                   ],
                 }),
                 new TableCell({
-                  width: { size: 2450, type: WidthType.DXA },
+                  width: { size: 2842, type: WidthType.DXA },
                   shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
                   margins: { top: 60, bottom: 60, left: 80, right: 80 },
                   children: [
@@ -686,29 +695,29 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
             new TableRow({
               children: [
                 new TableCell({
-                  width: { size: 2450, type: WidthType.DXA },
+                  width: { size: 2058, type: WidthType.DXA },
                   margins: { top: 60, bottom: 60, left: 80, right: 80 },
                   children: premisArray.map((p: string, pIdx: number) => {
-                    const letter = String.fromCharCode(97 + pIdx); // a, b, c...
+                    const letter = mItem.premiseLabels?.[pIdx] ?? String.fromCharCode(97 + pIdx);
                     return new Paragraph({
                       spacing: { before: 20, after: 20 },
                       children: [
-                        new TextRun({ text: `${letter}. `, font: mainFont, size: 18, bold: true }),
-                        new TextRun({ text: p, font: mainFont, size: 18 }),
+                        ...mathTextRuns({ text: `${letter}. `, font: mainFont, size: 18, bold: true }),
+                        ...mathTextRuns({ text: p, font: mainFont, size: 18 }),
                       ],
                     });
                   }),
                 }),
                 new TableCell({
-                  width: { size: 2450, type: WidthType.DXA },
+                  width: { size: 2842, type: WidthType.DXA },
                   margins: { top: 60, bottom: 60, left: 80, right: 80 },
                   children: pilihanArray.map((m: string, mIdx: number) => {
-                    const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][mIdx] || `${mIdx + 1}`;
+                    const roman = mItem.choiceLabels?.[mIdx] ?? ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][mIdx] ?? `${mIdx + 1}`;
                     return new Paragraph({
                       spacing: { before: 20, after: 20 },
                       children: [
-                        new TextRun({ text: `${roman}. `, font: mainFont, size: 18, bold: true }),
-                        new TextRun({ text: m, font: mainFont, size: 18 }),
+                        ...mathTextRuns({ text: `${roman}. `, font: mainFont, size: 18, bold: true }),
+                        ...mathTextRuns({ text: m, font: mainFont, size: 18 }),
                       ],
                     });
                   }),
@@ -766,8 +775,8 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                 spacing: { before: 16, after: 16 },
                 keepNext: true,
                 children: [
-                  new TextRun({ text: `${subLetter}. `, font: mainFont, size: 19, bold: true }),
-                  new TextRun({ text: sub, font: mainFont, size: 19 }),
+                  ...mathTextRuns({ text: `${subLetter}. `, font: mainFont, size: 19, bold: true }),
+                  ...mathTextRuns({ text: sub, font: mainFont, size: 19 }),
                 ],
               })
             );
@@ -841,7 +850,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                 alignment: AlignmentType.CENTER,
                 spacing: { before: 0, after: headmasterNipTrim ? 20 : 0 },
                 children: [
-                  new TextRun({
+                  ...mathTextRuns({
                     text: tandaTangan.kepalaSekolah.nama,
                     font: mainFont,
                     size: 20,
@@ -856,7 +865,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                       alignment: AlignmentType.CENTER,
                       spacing: { before: 0, after: 0 },
                       children: [
-                        new TextRun({
+                        ...mathTextRuns({
                           text: `NIP. ${headmasterNipTrim}`,
                           font: mainFont,
                           size: 19,
@@ -874,7 +883,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                 alignment: AlignmentType.CENTER,
                 spacing: { before: 0, after: 20 },
                 children: [
-                  new TextRun({
+                  ...mathTextRuns({
                     text: dateLineText,
                     font: mainFont,
                     size: 20,
@@ -890,7 +899,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                 alignment: AlignmentType.CENTER,
                 spacing: { before: 0, after: teacherNipTrim ? 20 : 0 },
                 children: [
-                  new TextRun({
+                  ...mathTextRuns({
                     text: tandaTangan.guru.nama,
                     font: mainFont,
                     size: 20,
@@ -905,7 +914,7 @@ export async function generateDocxDocument(data: NaskahUjianData): Promise<Docum
                       alignment: AlignmentType.CENTER,
                       spacing: { before: 0, after: 0 },
                       children: [
-                        new TextRun({
+                        ...mathTextRuns({
                           text: `NIP. ${teacherNipTrim}`,
                           font: mainFont,
                           size: 19,
@@ -1005,7 +1014,7 @@ function appendMultilineQuestionParagraphs(
 ) {
   const { mainFont, size, hasFollowingContent, afterSpacing } = opts;
   const normalized = (rawText || '').replace(/\r\n/g, '\n');
-  const lines = normalized.split(/\n+/).filter((line, idx) => idx === 0 || line.trim().length > 0);
+  const lines = splitMathLines(normalized).filter((line, idx) => idx === 0 || line.trim().length > 0);
   if (lines.length === 0) lines.push('');
 
   lines.forEach((line, idx) => {
@@ -1032,20 +1041,20 @@ function appendMultilineQuestionParagraphs(
         keepLines: true,
         children: isFirst
           ? [
-              new TextRun({
+              ...mathTextRuns({
                 text: `${qNum}.\t`,
                 font: mainFont,
                 size,
                 bold: true,
               }),
-              new TextRun({
+              ...mathTextRuns({
                 text: line,
                 font: mainFont,
                 size,
               }),
             ]
           : [
-              new TextRun({
+              ...mathTextRuns({
                 text: trimmed,
                 font: mainFont,
                 size,
@@ -1061,7 +1070,7 @@ function renderWacana(wacana: string[] | undefined, target: (Paragraph | Table)[
   if (!Array.isArray(wacana) || wacana.length === 0) return;
 
   wacana.forEach((par) => {
-    const subPars = (par || '').replace(/\r\n/g, '\n').split(/\n+/).filter((s) => s.trim().length > 0);
+    const subPars = splitMathLines(par || '').filter((s) => s.trim().length > 0);
     subPars.forEach((subPar) => {
       target.push(
         new Paragraph({
@@ -1075,7 +1084,7 @@ function renderWacana(wacana: string[] | undefined, target: (Paragraph | Table)[
           keepNext: true,
           keepLines: true,
           children: [
-            new TextRun({
+            ...mathTextRuns({
               text: subPar,
               font,
               size: 19, // 9.5 pt
@@ -1097,7 +1106,7 @@ function createIdentityLabelCell(text: string, widthDxa: number, font: string): 
       new Paragraph({
         spacing: { before: 0, after: 0 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text,
             font,
             size: 19, // 9.5 pt
@@ -1117,7 +1126,7 @@ function createIdentityValueCell(text: string, widthDxa: number, font: string): 
       new Paragraph({
         spacing: { before: 0, after: 0 },
         children: [
-          new TextRun({
+          ...mathTextRuns({
             text,
             font,
             size: 19,

@@ -5,7 +5,7 @@ import path from 'node:path';
 import https from 'node:https';
 import type { IncomingMessage, Server } from 'node:http';
 import { pipeline } from 'node:stream/promises';
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell, type MessageBoxOptions } from 'electron';
 import electronUpdater from 'electron-updater';
 import { closeDatabase } from '../src/server/database';
 import { setupServer } from '../server';
@@ -150,6 +150,14 @@ function replacePortableExecutable(executablePath: string, stagedPath: string): 
   helper.unref();
 }
 
+function showUpdateMessageBox(options: MessageBoxOptions) {
+  const window = mainWindow;
+  if (window && !window.isDestroyed()) {
+    return dialog.showMessageBox(window, options);
+  }
+  return dialog.showMessageBox(options);
+}
+
 async function checkPortableForUpdates(manualCheck: boolean) {
   const executablePath = process.env.PORTABLE_EXECUTABLE_FILE;
   if (!executablePath) return { status: 'error' as const };
@@ -158,7 +166,7 @@ async function checkPortableForUpdates(manualCheck: boolean) {
   const availableVersion = release.tag_name.replace(/^v/i, '');
   if (compareVersions(availableVersion, app.getVersion()) <= 0) {
     if (manualCheck) {
-      await dialog.showMessageBox(mainWindow ?? undefined, {
+      await showUpdateMessageBox({
         type: 'info',
         title: 'Cek pembaruan SI-Ujian',
         message: 'SI-Ujian portable sudah menggunakan versi terbaru.',
@@ -176,7 +184,7 @@ async function checkPortableForUpdates(manualCheck: boolean) {
     throw new Error(`Berkas portable ${architecture} untuk versi ${availableVersion} tidak tersedia.`);
   }
 
-  const confirmation = await dialog.showMessageBox(mainWindow ?? undefined, {
+  const confirmation = await showUpdateMessageBox({
     type: 'info',
     title: 'Pembaruan SI-Ujian tersedia',
     message: `Versi ${availableVersion} tersedia.`,
@@ -207,7 +215,7 @@ async function checkPortableForUpdates(manualCheck: boolean) {
 async function checkForUpdates(manualCheck: boolean) {
   if (!app.isPackaged) {
     if (manualCheck) {
-      await dialog.showMessageBox(mainWindow ?? undefined, {
+      await showUpdateMessageBox({
         type: 'info',
         title: 'Cek pembaruan SI-Ujian',
         message: 'Pengecekan update hanya tersedia pada aplikasi desktop hasil build.',
@@ -225,7 +233,7 @@ async function checkForUpdates(manualCheck: boolean) {
 
     const result = await autoUpdater.checkForUpdates();
     if (!result?.updateInfo && manualCheck) {
-      await dialog.showMessageBox(mainWindow ?? undefined, {
+      await showUpdateMessageBox({
         type: 'info',
         title: 'Cek pembaruan SI-Ujian',
         message: 'SI-Ujian sudah menggunakan versi terbaru.',
@@ -239,7 +247,7 @@ async function checkForUpdates(manualCheck: boolean) {
   } catch (error) {
     console.error('Tidak dapat memeriksa GitHub Releases:', error);
     if (manualCheck) {
-      await dialog.showMessageBox(mainWindow ?? undefined, {
+      await showUpdateMessageBox({
         type: 'error',
         title: 'Cek pembaruan gagal',
         message: 'Pembaruan belum dapat diperiksa.',

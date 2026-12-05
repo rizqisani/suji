@@ -1,4 +1,6 @@
 import { jsPDF } from 'jspdf';
+import { cmcMaxScore, cmcScoringGuidance, multiSelectRubric } from '../utils/multiSelectScoring';
+import { buildMatchingLayout, getMatchingNumberRangeLabel, getMatchingSlotCount, matchingMaxScore } from '../utils/matchingLayout';
 import type { ExamPackage, SchoolKopConfig, ComplexMultipleChoiceItem } from '../types/exam';
 import type { ExportDocType } from '../types/documentTypes';
 import {
@@ -775,26 +777,26 @@ async function renderNaskahPdf(cursor: PdfCursor, exam: ExamPackage, options?: C
     );
 
     matching.forEach((q) => {
+      const layout = buildMatchingLayout(q);
       cursor.drawTextBlock(q.instruction || 'Pasangkan pernyataan berikut dengan tepat:', {
         sizePt: 9.2,
-        prefix: `${q.number}. `,
+        prefix: layout.perPair ? `Soal Nomor ${layout.rangeLabel}: ` : `${q.number}. `,
         prefixStyle: 'bold',
         afterMm: 1.2,
       });
 
       const pairs = q.pairs || [];
-      const rightItems = [...pairs.map((p) => p.match), ...(q.distractors || [])];
+      const rightItems = layout.choices;
       const maxLen = Math.max(pairs.length, rightItems.length);
       const tblRows: string[][] = [];
       for (let i = 0; i < maxLen; i++) {
         tblRows.push([
-          pairs[i] ? `${String.fromCharCode(97 + i)}. ${pairs[i].premise}` : '',
-          rightItems[i] ? `(${i + 1}) ${rightItems[i]}` : '',
+          pairs[i] ? `${layout.pairAnswers[i].premiseLabel}. ${pairs[i].premise}` : '',
+          rightItems[i] ? `${rightItems[i].letter}. ${rightItems[i].text}` : '',
         ]);
       }
 
-      const half = cursor.activeW / 2;
-      drawTable(cursor, ['Kolom Premis (A)', 'Kolom Pilihan (B)'], tblRows, [half, half], { fontSize: 8.3 });
+      drawTable(cursor, ['Kolom Premis (Kiri)', 'Pilihan Jawaban (Kanan)'], tblRows, [cursor.activeW * 0.42, cursor.activeW * 0.58], { fontSize: 8.3 });
     });
   }
 
@@ -913,13 +915,14 @@ async function renderAnswerKeyPdf(cursor: PdfCursor, exam: ExamPackage) {
       const lbl = resolveStatementLabels(q);
       cursor.drawTextBlock(q.question, { prefix: `${q.number}. `, sizePt: 9.2, style: 'bold', afterMm: 0.8 });
       if (q.options && q.options.length > 0) {
-        cursor.drawTextBlock(`Kunci Jawaban: ${ansArr.join(', ') || '-'} (Skor: ${q.score ?? 3})`, {
+        cursor.drawTextBlock(`Kunci Jawaban: ${ansArr.join(', ') || '-'} (Skor: ${cmcMaxScore(q)})`, {
           indentMm: 4,
           sizePt: 9,
           style: 'bold',
           color: [30, 58, 138],
           afterMm: 0.6,
         });
+        cursor.drawTextBlock(`Rubrik: ${multiSelectRubric(q)}`, { indentMm: 4, sizePt: 8.5, afterMm: 1 });
         q.options.forEach((opt) => {
           const isOk = ansArr.includes(opt.key.toUpperCase());
           cursor.drawTextBlock(`${isOk ? '[v]' : '[ ]'} ${opt.key}. ${stripCheckboxToken(opt.text)}`, {
@@ -954,13 +957,13 @@ async function renderAnswerKeyPdf(cursor: PdfCursor, exam: ExamPackage) {
     drawSectionBanner(cursor, `${romans[secIdx++]}. KUNCI JAWABAN MENJODOHKAN`);
     matching.forEach((q) => {
       cursor.drawTextBlock(q.instruction || 'Pasangan premis dan jawaban:', {
-        prefix: `${q.number}. `,
+        prefix: `${getMatchingNumberRangeLabel(q)}. `,
         sizePt: 9.2,
         style: 'bold',
         afterMm: 0.8,
       });
-      (q.pairs || []).forEach((p) => {
-        cursor.drawTextBlock(`• ${p.premise} -> ${p.match}`, { indentMm: 4, sizePt: 8.8, afterMm: 0.5 });
+      buildMatchingLayout(q).pairAnswers.forEach((p) => {
+        cursor.drawTextBlock(`• ${p.premiseLabel}. ${p.premise} -> ${p.letter}. ${p.match}`, { indentMm: 4, sizePt: 8.8, afterMm: 0.5 });
       });
       cursor.y += 1.2;
     });
@@ -1061,7 +1064,7 @@ async function renderKisiKisiPdf(cursor: PdfCursor, exam: ExamPackage) {
       q.cognitiveLevel || 'L3 (C4)',
       getCmcVariantBadgeLabel(q),
       String(q.number),
-      String(q.score ?? 3),
+      String(cmcMaxScore(q)),
     ])
   );
   matching.forEach((q) =>
@@ -1072,7 +1075,7 @@ async function renderKisiKisiPdf(cursor: PdfCursor, exam: ExamPackage) {
       q.indicator || 'Peserta didik dapat memasangkan konsep premis dengan respon yang sesuai.',
       q.cognitiveLevel || 'L2 (C3)',
       'Menjodohkan',
-      String(q.number),
+      getMatchingNumberRangeLabel(q),
       String(q.score ?? 4),
     ])
   );
@@ -1140,8 +1143,8 @@ async function renderRubrikPdf(cursor: PdfCursor, exam: ExamPackage) {
   });
 
   const mcTotal = mc.reduce((a, b) => a + (b.score ?? 2), 0);
-  const cmcTotal = cmc.reduce((a, b) => a + (b.score ?? 3), 0);
-  const mTotal = matching.reduce((a, b) => a + (b.score ?? 4), 0);
+  const cmcTotal = cmc.reduce((a, b) => a + cmcMaxScore(b), 0);
+  const mTotal = matching.reduce((a, b) => a + matchingMaxScore(b), 0);
   const saTotal = sa.reduce((a, b) => a + (b.score ?? 2), 0);
   const esTotal = essay.reduce((a, b) => a + (b.score ?? 10), 0);
   const grandTotal = mcTotal + cmcTotal + mTotal + saTotal + esTotal;
@@ -1157,12 +1160,12 @@ async function renderRubrikPdf(cursor: PdfCursor, exam: ExamPackage) {
   if (cmc.length > 0) {
     const wt = sg.complexMcWeight ?? 0;
     totalWeight += wt;
-    activeSections.push([String(rowNo++), 'Pilihan Ganda Kompleks', `${cmc.length} butir`, formatScoreRange(cmc, 3, 'Proporsional'), String(cmcTotal), `${wt}%`]);
+    activeSections.push([String(rowNo++), 'Pilihan Ganda Kompleks', `${cmc.length} butir`, formatScoreRange(cmc.map((q) => ({ ...q, score: cmcMaxScore(q) })), 3, 'Proporsional'), String(cmcTotal), `${wt}%`]);
   }
   if (matching.length > 0) {
     const wt = sg.matchingWeight ?? 0;
     totalWeight += wt;
-    activeSections.push([String(rowNo++), 'Menjodohkan', `${matching.length} butir`, formatScoreRange(matching, 4, 'Sesuai pasangan'), String(mTotal), `${wt}%`]);
+    activeSections.push([String(rowNo++), 'Menjodohkan', `${matching.reduce((sum, q) => sum + getMatchingSlotCount(q), 0)} butir`, formatScoreRange(matching.map((q) => ({ ...q, score: matchingMaxScore(q) / getMatchingSlotCount(q) })), 4, 'Sesuai pasangan'), String(mTotal), `${wt}%`]);
   }
   if (sa.length > 0) {
     const wt = sg.shortAnswerWeight ?? 0;
@@ -1194,9 +1197,9 @@ async function renderRubrikPdf(cursor: PdfCursor, exam: ExamPackage) {
     afterMm: 3,
   });
 
-  if (sg.complexMcPartialCredit) {
+  if (cmcScoringGuidance(cmc, sg.complexMcPartialCredit)) {
     cursor.drawTextBlock('KETENTUAN PENSKORAN PG KOMPLEKS:', { sizePt: 9.2, style: 'bold', afterMm: 1 });
-    cursor.drawTextBlock(sg.complexMcPartialCredit, { indentMm: 4, sizePt: 9, afterMm: 3 });
+    cursor.drawTextBlock(cmcScoringGuidance(cmc, sg.complexMcPartialCredit), { indentMm: 4, sizePt: 9, afterMm: 3 });
   }
 
   if (essay.length > 0) {
@@ -1238,7 +1241,7 @@ async function renderKartuSoalPdf(cursor: PdfCursor, exam: ExamPackage) {
   const w = cursor.contentW;
   const drawCard = (
     bentuk: string,
-    num: number,
+    num: number | string,
     cog: string | undefined,
     kunci: string,
     indikator: string | undefined,
@@ -1296,8 +1299,8 @@ async function renderKartuSoalPdf(cursor: PdfCursor, exam: ExamPackage) {
   });
 
   matching.forEach((q) => {
-    const pairs = (q.pairs || []).map((p) => `• ${p.premise} -> ${p.match}`).join('\n');
-    drawCard('Menjodohkan', q.number, q.cognitiveLevel, 'Sesuai pasangan', q.indicator, `${q.instruction}\n${pairs}`, q.explanation);
+    const pairs = buildMatchingLayout(q).pairAnswers.map((p) => `• ${p.premiseLabel}. ${p.premise} -> ${p.letter}. ${p.match}`).join('\n');
+    drawCard('Menjodohkan', getMatchingNumberRangeLabel(q), q.cognitiveLevel, 'Sesuai pasangan', q.indicator, `${q.instruction}\n${pairs}`, q.explanation);
   });
 
   sa.forEach((q) => {
@@ -1411,10 +1414,10 @@ async function renderLjsPdf(cursor: PdfCursor, exam: ExamPackage) {
   }
 
   if (matching.length > 0) {
-    drawSectionBanner(cursor, `${secChar()}. MENJODOHKAN (Tuliskan nomor pasangan jawaban pada titik-titik):`);
+    drawSectionBanner(cursor, `${secChar()}. MENJODOHKAN (Tuliskan kode pilihan untuk setiap premis):`);
     matching.forEach((q) => {
-      const slots = (q.pairs || []).map((_, idx) => `${String.fromCharCode(97 + idx)} -> (.....)`).join('     ');
-      cursor.drawTextBlock(slots, { prefix: `${q.number}.  `, sizePt: 9, afterMm: 1.2 });
+      const slots = buildMatchingLayout(q).pairAnswers.map((pair) => `${pair.premiseLabel} -> (.....)`).join('     ');
+      cursor.drawTextBlock(slots, { prefix: `Nomor ${getMatchingNumberRangeLabel(q)}: `, sizePt: 9, afterMm: 1.2 });
     });
   }
 

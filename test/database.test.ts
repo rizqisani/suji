@@ -32,6 +32,7 @@ test('local database persists app state and encrypts the AI gateway key', async 
     aiGatewayConfig: {
       baseUrl: 'https://gateway.example/v1',
       model: 'test-model',
+      visionModel: 'test-vision-model',
       apiKey: 'secret-api-key',
     },
   };

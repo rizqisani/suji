@@ -68,9 +68,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="no-print bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
       {/* Top Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
         {/* Brand & Sidebar Toggle */}
-        <div className="flex items-center space-x-2.5">
+        <div className="flex items-center space-x-2">
           {onToggleSidebar && (
             <button
               onClick={onToggleSidebar}
@@ -80,13 +80,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               <PanelLeft className="w-4 h-4" />
             </button>
           )}
-          <div className="w-10 h-10 rounded-xl bg-linear-to-br from-blue-700 via-indigo-700 to-blue-900 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <div className="w-9 h-9 rounded-xl bg-linear-to-br from-blue-700 via-indigo-700 to-blue-900 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
             <GraduationCap className="w-6 h-6 text-amber-300" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-base font-black tracking-tight text-slate-900">
-                SI-UJIAN <span className="text-blue-700 font-extrabold text-xs">v2.0</span>
+                SI-UJIAN <span className="text-blue-700 font-extrabold text-xs">v3.0</span>
               </h1>
               <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full border border-blue-200">
                 Resmi PSAS · STS · PSAJ · AM
@@ -99,11 +99,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* AI Generator Button */}
           <button
             onClick={onOpenGenerator}
-            className="px-3.5 py-1.5 text-xs font-bold text-white bg-linear-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 rounded-lg shadow-sm flex items-center space-x-1.5 transition active:scale-95"
+            className="px-3 py-1.5 text-xs font-bold text-white bg-linear-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 rounded-lg shadow-sm flex items-center space-x-1.5 transition active:scale-95"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
             <span>Buat Naskah Baru (AI)</span>
@@ -113,7 +113,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onOpenTextToExam}
             title="Buat soal dari artikel, bab buku, atau catatan guru"
-            className="px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg flex items-center space-x-1.5 transition"
+            className="px-2.5 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg flex items-center space-x-1.5 transition"
           >
             <FileText className="w-3.5 h-3.5 text-emerald-700" />
             <span>Dari Teks Modul</span>
@@ -122,7 +122,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Kop Sekolah Button */}
           <button
             onClick={onOpenKopModal}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center space-x-1.5 transition"
+            className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center space-x-1.5 transition"
           >
             <Building2 className="w-3.5 h-3.5 text-slate-600" />
             <span>Atur Kop Sekolah</span>
@@ -131,7 +131,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Bank Soal */}
           <button
             onClick={onOpenBank}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center space-x-1.5 transition relative"
+            className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center space-x-1.5 transition relative"
           >
             <FolderArchive className="w-3.5 h-3.5 text-amber-600" />
             <span>Bank Soal</span>
@@ -148,7 +148,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="relative">
             <button
               onClick={() => setShowWordMenu(!showWordMenu)}
-              className="px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded-lg flex items-center space-x-1 transition"
+              className="px-2.5 py-1.5 text-xs font-bold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded-lg flex items-center space-x-1 transition"
             >
               <Download className="w-3.5 h-3.5 text-blue-700" />
               <span>Unduh Word (.docx)</span>
@@ -157,47 +157,47 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {showWordMenu && (
               <div className="absolute right-0 mt-1 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
-                <div className="px-3 py-1 text-[10px] font-bold uppercase text-slate-400">
+                <div className="px-2.5 py-1 text-[10px] font-bold uppercase text-slate-400">
                   Pilih Dokumen Word:
                 </div>
                 <button
                   onClick={() => handleDownloadWord('naskah')}
-                  className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
+                  className="w-full text-left px-2.5 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
                 >
                   <FileCheck2 className="w-3.5 h-3.5 text-blue-600" />
                   <span>1. Naskah Soal Ujian</span>
                 </button>
                 <button
                   onClick={() => handleDownloadWord('kunci')}
-                  className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
+                  className="w-full text-left px-2.5 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-amber-600" />
                   <span>2. Kunci Jawaban & Pembahasan</span>
                 </button>
                 <button
                   onClick={() => handleDownloadWord('kisi-kisi')}
-                  className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
+                  className="w-full text-left px-2.5 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
                   <span>3. Kisi-Kisi Penulisan Soal</span>
                 </button>
                 <button
                   onClick={() => handleDownloadWord('rubrik')}
-                  className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
+                  className="w-full text-left px-2.5 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
                 >
                   <ListOrdered className="w-3.5 h-3.5 text-purple-600" />
                   <span>4. Pedoman Penskoran & Rubrik</span>
                 </button>
                 <button
                   onClick={() => handleDownloadWord('kartu-soal')}
-                  className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
+                  className="w-full text-left px-2.5 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
                 >
                   <Grid3X3 className="w-3.5 h-3.5 text-indigo-600" />
                   <span>5. Kartu Soal Standar Dinas</span>
                 </button>
                 <button
                   onClick={() => handleDownloadWord('ljs')}
-                  className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
+                  className="w-full text-left px-2.5 py-1.5 hover:bg-slate-100 flex items-center space-x-2 text-slate-800"
                 >
                   <Layers className="w-3.5 h-3.5 text-rose-600" />
                   <span>6. Lembar Jawaban Siswa (LJS)</span>
@@ -209,7 +209,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       const { exportAllDocuments } = await import('../utils/exportWord');
                       await exportAllDocuments(exam, 'docx');
                     }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-blue-50 flex items-center space-x-2 text-blue-700 font-bold"
+                    className="w-full text-left px-2.5 py-1.5 hover:bg-blue-50 flex items-center space-x-2 text-blue-700 font-bold"
                   >
                     <Download className="w-3.5 h-3.5 text-blue-700" />
                     <span>Unduh Semua (6 File Word)</span>
@@ -222,14 +222,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Print / PDF Direct Button */}
           <button
             onClick={onOpenPrintModal}
-            className="px-3.5 py-1.5 text-xs font-bold text-white bg-linear-to-r from-blue-700 via-indigo-700 to-blue-900 hover:from-blue-800 hover:to-indigo-900 rounded-lg shadow-sm flex items-center space-x-1.5 transition active:scale-95 ring-1 ring-blue-400/30"
+            className="px-3 py-1.5 text-xs font-bold text-white bg-linear-to-r from-blue-700 via-indigo-700 to-blue-900 hover:from-blue-800 hover:to-indigo-900 rounded-lg shadow-sm flex items-center space-x-1.5 transition active:scale-95 ring-1 ring-blue-400/30"
           >
             <Printer className="w-3.5 h-3.5 text-amber-300" />
             <span>Cetak / PDF</span>
           </button>
           <button
             onClick={onOpenAiSettings}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border flex items-center space-x-1.5 transition ${
+            className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border flex items-center space-x-1.5 transition ${
               aiGatewayConfigured
                 ? 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border-emerald-300'
                 : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border-slate-300'
@@ -242,7 +242,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={() => void onCheckForUpdates()}
               title="Periksa pembaruan SI-Ujian"
-              className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center space-x-1.5 transition"
+              className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center space-x-1.5 transition"
             >
               <RefreshCw className="w-3.5 h-3.5 text-blue-700" />
               <span>Cek Update</span>
@@ -251,7 +251,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {showLogout && (
             <button
               onClick={onLogout}
-              className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center space-x-1.5 transition"
+              className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg flex items-center space-x-1.5 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Keluar</span>

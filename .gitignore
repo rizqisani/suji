@@ -5,6 +5,12 @@ dist-electron/
 release/
 coverage/
 test-output/
+.tmp/
+.bridge/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+encryption.key
 .aistudio/
 .codebase-memory/
 public/assets/aistudio/

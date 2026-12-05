@@ -4,6 +4,48 @@
 
 # SI-Ujian
 
+## Versi 3.0 — Pemeriksaan lembar jawaban
+
+Pembaruan 3.6.2: **nama siswa, nomor peserta, dan kelas otomatis masuk ke kolom identitas** setelah scan dibaca, pada Quick Check maupun pemeriksaan lengkap. Pembacaan ulang juga mengisi identitas yang masih kosong. Isian guru/nilai identitas tersimpan yang sudah ada tetap dipertahankan. Format umum identitas bersarang dari model AI diterima; nomor peserta diperlakukan sebagai teks agar nol di depan dan pemisah tetap utuh. Kolom tidak terbaca, kosong, atau identitas beberapa siswa tidak ditebak. Untuk hasil lama yang identitasnya belum terisi, gunakan **Baca ulang scan dengan AI**.
+
+Pembaruan 3.6: **Quick Check** membaca scan tanpa mengirim kunci, rubrik, atau pembahasan ke model vision. Jawaban objektif dihitung dengan aturan naskah; isian alternatif dan uraian disalin tetapi evaluasinya ditunda. Pilih **Quick Check** sebelum memeriksa, atau gunakan **Tampilan cepat** untuk membuka tabel pada hasil lama. Koreksi tabel dan kartu lengkap memakai data yang sama. Enter/panah atas-bawah berpindah input; Alt+Enter membuka detail soal. Tombol **Berikutnya yang perlu diperiksa** dan filter memusatkan tinjauan pada bacaan meragukan atau soal yang belum dinilai. Klik nomor/**Detail** untuk melihat scan, kunci, rubrik, koreksi manual, dan pembahasan naskah. **Evaluasi soal ini** atau tombol evaluasi bagian menilai transkripsi tersimpan; **Buat pembahasan AI** membuat penjelasan atas permintaan tanpa mengubah skor atau tanda tinjauan. Penjelasan AI disimpan dan dibersihkan bila jawaban, skor, atau kunci berubah. Mode lengkap tetap tersedia. Nilai Quick Check yang belum lengkap menampilkan poin objektif dan jumlah uraian yang menunggu, serta tidak dapat disahkan sebelum seluruh skor dan tinjauan selesai. Pengujian memakai gateway simulasi; waktu dan akurasi pembacaan nyata bergantung pada scan dan model yang dipakai.
+
+Pembaruan 3.5.1: jarak antarkartu, padding, sela pilihan jawaban, toolbar, dan menu samping dirapatkan. Jawaban terbaca tetap besar di kanan; ukuran teks naskah dan tata letak dokumen cetak tetap mengikuti pengaturan dokumennya.
+
+Pembaruan 3.5: **lebar panel Scan sumber dan Jawaban dapat diatur** pada layar lebar. Geser pembatas di antara kedua panel ke kiri/kanan; tombol panah juga dapat dipakai saat pembatas mendapat fokus. Tombol **Reset lebar panel** atau klik dua kali pembatas mengembalikan proporsi 40%/60%. Pilihan lebar disimpan bersama pengaturan aplikasi agar pulih setelah restart. Pada layar kecil, kedua panel tetap tersusun vertikal.
+
+Pembaruan 3.4: **daftar profil API tersimpan** di menu **AI Gateway**. Simpan nama, Base URL, model utama, model vision, dan key untuk setiap profil. Pilih profil lalu **Gunakan**, atau edit dan **Simpan & gunakan**. **Uji koneksi** di samping daftar memeriksa konfigurasi form tanpa mengubah profil aktif; **Uji baca gambar** memeriksa kemampuan vision. Pengujian memakai sedikit kuota penyedia. Key disimpan dengan AES-256-GCM di database dan tidak dikembalikan oleh API daftar profil. Penyimpanan browser hanya memuat metadata profil aktif tanpa key; permintaan AI memakai ID profil. Isian key kosong saat mengedit mempertahankan key lama. Perubahan Base URL wajib disertai key baru agar key tersimpan tidak dikirim ke endpoint lain. Pengaturan lama di database/browser dimigrasikan otomatis; key lokal baru dibersihkan setelah impor berhasil. Profil disimpan terpisah dari bank soal dan tetap ada setelah restart atau reset form. Perubahan serentak dari jendela lain ditolak agar tidak menimpa daftar. Enkripsi tetap bergantung pada kerahasiaan kunci utama aplikasi: pada desktop, lindungi folder data beserta `encryption.key`, akun Windows, dan cadangannya. Server jaringan harus memakai HTTPS dan autentikasi aplikasi.
+
+Pembaruan 3.3.1: kartu pemeriksaan menjodohkan menampilkan **nomor → huruf**, misalnya **17 → b**, bersama daftar pilihan lengkap yang mengikuti naskah. Teks jawaban panjang dibungkus agar tetap terbaca. Hasil lama dengan petunjuk rentang nomor diterjemahkan saat ditampilkan; pilihan siswa dan skor tersimpan tetap dipertahankan. Ringkasan, kunci acuan, laporan, dan CSV siswa memakai label yang sama.
+
+Pembaruan 3.3: **menjodohkan dengan nomor per pasangan**, misalnya kelompok **17–20**, premis **17, 18, 19, 20**, dan pilihan kanan **a, b, c, d**. Pilihan diacak secara deterministik; naskah, kunci, Word, PDF, LJS, serta pemeriksaan memakai pemetaan yang sama. JSON dengan petunjuk rentang nomor dikenali saat impor. Untuk mengubah soal lama, buka **Naskah Soal Siswa → Edit Langsung → Penomoran premis → Satu nomor per pasangan**. Nomor soal berikutnya menyesuaikan jumlah pasangan; mode satu nomor per kelompok tetap tersedia. Ekspor/impor JSON terstruktur mempertahankan pasangan yang benar meskipun kolom pilihan tampil acak. Pemeriksaan menerima format seperti `17=b;18=d` maupun jawaban per nomor dari OCR.
+
+Pembaruan 3.2: tombol **Evaluasi soal ini** pada setiap kartu serta **Evaluasi bagian ini** pada kelompok PG, PG kompleks, menjodohkan, isian, dan uraian. Evaluasi menilai teks jawaban yang tampil pada kartu (termasuk koreksi manual), memakai salinan kunci/rubrik hasil pemeriksaan, dan mempertahankan transkripsi, bukti scan, serta catatan guru. Perubahan terbaru disimpan otomatis terlebih dahulu. Soal objektif dihitung dari kunci tanpa panggilan AI; uraian dan isian alternatif memakai model teks utama untuk memperoleh usulan skor dan alasan. Jika filter **Hanya yang belum ditinjau** aktif, evaluasi bagian hanya mencakup soal yang tampil. Soal lain tidak ikut dievaluasi. Hasil tersimpan sebagai draf dan butir yang dievaluasi perlu ditinjau kembali. **Baca ulang scan dengan AI** tetap digunakan untuk membaca kembali gambar, bukan menilai ulang teks koreksi.
+
+Pembaruan 3.1: **rubrik PG kompleks multi-pilih terstruktur**. Generator menyimpan kunci, aturan satu poin per pilihan benar, dan skor maksimum sesuai jumlah kunci; semua butir wajib menyisakan minimal satu pengecoh. Sebelum mengunggah/memeriksa scan, pilih **Rubrik PG kompleks multi-pilih sebelum pemeriksaan** dan buka rincian per nomor. Default mengikuti kunci naskah. Contoh kunci B,C: B=1, B,C=2, A,B=1, A,B,C=0. Guru dapat memilih rubrik semua-harus-tepat jika diperlukan. Rubrik per soal dapat diubah pada **Naskah Soal Siswa → Edit Langsung**; pada hasil lama, gunakan **Perbaiki format soal dan kunci** di kartu, simpan, lalu tinjau ulang. Rubrik baru tidak mengubah nilai riwayat secara otomatis.
+
+Pembaruan peninjauan scan 3.0.2: seluruh kartu berbasis opsi menerima satu atau beberapa tanda siswa melalui kotak centang maupun teks, misalnya `A,C`, `A dan C`, atau `AC`. Format penilaian mengikuti varian generator: PG biasa, benar/salah tunggal, asosiasi, sebab-akibat, PG kompleks multi-pilih, serta tabel Benar/Salah, True/False, Ya/Tidak, dan Setuju/Tidak Setuju. Tabel Fakta/Opini dan label khusus juga didukung. Tabel memakai pilihan per baris; menjodohkan memakai pilihan per pasangan. Jumlah opsi siswa tidak dibatasi sesuai jumlah kunci—opsi tambahan yang salah tetap dicatat dan dinilai. Pada format satu-jawaban, beberapa pilihan mendapat skor 0. Jawaban kosong harus dikonfirmasi, bukan disimpulkan dari kegagalan OCR.
+
+Jika hasil lama salah mengenali PG kompleks sebagai PG biasa, buka **Perbaiki format soal dan kunci** pada kartu, pilih **PG Kompleks: Multi-Pilih Centang**, lalu centang seluruh kunci yang benar. Klik **Terapkan format dan kunci → Simpan tinjauan**, kemudian tinjau ulang butir tersebut sebelum mengesahkan. Jawaban siswa dipertahankan dan skor dihitung ulang berdasarkan kunci guru. Perbaikan tersimpan hanya pada hasil pemeriksaan itu; naskah Bank Soal dan bobot bagian tidak berubah. Pada rubrik poin per pilihan benar, skor maksimum mengikuti jumlah kunci.
+
+Jika model utama hanya mendukung teks (misalnya GPT-OSS), isi **AI Gateway → Model pembaca scan (vision, opsional)** dengan model vision yang tersedia pada gateway, klik **Uji baca gambar**, lalu **Simpan**. Model utama untuk generator soal tidak berubah. Uji ini membaca angka dari gambar buatan; koneksi teks yang berhasil saja tidak membuktikan kemampuan membaca scan. Model GPT-OSS dicegah digunakan untuk pemeriksaan gambar. **Mulai peninjauan manual** tetap tersedia tanpa AI. Pada hasil lama, simpan koreksi lalu gunakan **Baca ulang scan dengan AI**; jawaban/skor yang diubah atau ditinjau guru dipertahankan. Pastikan jenis, nomor, dan paket naskah acuan cocok dengan LJS: scan PG kompleks tidak dapat dinilai sebagai PG satu-jawaban hanya dengan mengubah tanda siswa.
+
+Menu **Pemeriksaan Jawaban** memeriksa satu siswa dari PDF scan beberapa halaman atau beberapa foto (JPEG, PNG, WebP, GIF, BMP, AVIF yang dapat dibaca browser). Pilih naskah di Bank Soal terlebih dahulu; lengkapi kunci, bobot, dan rubrik pada naskah tersebut.
+
+**AI Gateway (524)** berarti gateway melewati batas waktu respons. Aplikasi menampilkan penjelasan tanpa halaman HTML dari proxy. Coba ulang nanti, kurangi jumlah halaman/butir, atau pilih model yang lebih cepat dan sesuai fitur; menaikkan timeout aplikasi saja tidak mengubah batas waktu gateway. Scan yang baru diunggah tetap tersedia selama tampilan terbuka: gunakan **Mulai peninjauan manual** untuk menyimpannya tanpa AI. Kegagalan **Baca ulang scan dengan AI** tidak menimpa hasil/tinjauan tersimpan. Jika terus terjadi, hubungi pengelola gateway.
+
+1. Klik **Pemeriksaan Jawaban → Pilih PDF / gambar** atau **Potret halaman** pada perangkat berkamera. Batasnya 12 halaman per siswa, 25 MB per berkas dan 50 MB berkas per unggahan. PDF berkunci harus dibuka proteksinya dahulu; HEIC/TIFF perlu dikonversi ke JPEG. Untuk GIF digunakan satu frame sebagai gambar halaman.
+2. Periksa urutan, kelengkapan, dan arah halaman; tombol panah, putar, hapus, dan zoom tersedia. Satu pemeriksaan tidak boleh mencampur siswa.
+3. Klik **Periksa dengan AI**. Halaman dirasterisasi di perangkat, lalu gambar dikirim ke Gemini atau AI Gateway yang sudah dikonfigurasi. Gateway harus menggunakan model **vision**, bukan model teks saja. Pemeriksaan membutuhkan internet dan memakai kuota API. Batas waktu satu pemeriksaan adalah tiga menit; bila gagal, kurangi halaman atau coba model vision lain.
+4. Tinjau transkripsi, halaman bukti, skor, dan alasan per butir. Semua jenis soal didukung: PG, PG kompleks, tabel pernyataan, menjodohkan, isian, dan uraian. Tulisan tidak terbaca, nomor hilang, bacaan ambigu, atau kunci belum tersedia tetap **belum dinilai**, bukan otomatis salah. Guru dapat mengoreksi bacaan, mengisi skor, dan menambahkan catatan. Keyakinan bacaan adalah perkiraan AI, bukan ukuran akurasi yang dijamin.
+5. Klik **Simpan tinjauan** untuk draf, atau tandai seluruh butir sudah ditinjau lalu **Sahkan nilai akhir**. Nama siswa dan semua skor wajib terisi sebelum pengesahan. Laporan siswa dapat dicetak/disimpan sebagai PDF atau diunduh sebagai CSV; CSV rekap memisahkan draf dan hasil final. Jika riwayat lebih dari 100 hasil, muat halaman berikutnya sebelum mengekspor seluruh rekap.
+
+PG mendapat skor penuh jika satu pilihan tepat. PG multi-pilih secara default memakai satu poin per pilihan benar (satu benar dan satu salah tetap mendapat satu poin), dengan skor maksimum dan batas pilihan sesuai jumlah kunci. Jika jumlah pilihan melebihi jumlah kunci, skor seluruh butir nol. Rubrik dapat dipilih sebelum pemeriksaan atau per soal pada mode edit naskah: poin per pilihan benar, atau semua harus tepat. Kunci, rubrik, dan skor maksimum disalin ke hasil siswa; riwayat lama tetap memakai rubrik sebelumnya sampai diubah secara eksplisit melalui editor kartu. Generator paket, dari teks, satu butir, dan edit AI menolak semua-opsi-benar serta wajib menyisakan minimal satu pengecoh. Ekspor/impor kunci JSON dan naskah mempertahankan aturan terstruktur ini. Tabel PG kompleks dan menjodohkan memakai skor proporsional per pernyataan/pasangan. Isian dicocokkan dengan kunci dan variasi yang diterima tanpa menghilangkan tanda matematika; jawaban alternatif dan uraian memperoleh usulan AI untuk ditinjau. Bila jumlah poin rubrik berbeda dari skor maksimum butir, usulan memakai skala skor maksimum butir. Nilai 0–100 mengikuti bobot bagian aktif pada Pedoman Penskoran yang dinormalisasi ke 100%; jika semua bobot nol, digunakan total poin. Aturan otomatis ini tidak menafsirkan instruksi penskoran bebas dalam teks; sesuaikan skor secara manual bila kebijakan sekolah berbeda.
+
+Hasil, scan, transkripsi awal, tinjauan, dan salinan kunci saat pemeriksaan disimpan pada tabel `grading_records` dalam database SQLite desktop atau PostgreSQL web. Hasil tidak ikut ditimpa saat data naskah disinkronkan. Riwayat memakai salinan kunci saat diperiksa; gunakan editor format/kunci pada kartu untuk koreksi PG dalam hasil itu, atau lakukan pemeriksaan baru untuk memakai keseluruhan naskah terbaru. Perubahan pada hasil final menjadikannya draf sampai disahkan kembali. Perubahan bersamaan dari sesi berbeda ditolak agar tinjauan tidak saling menimpa. Menghapus hasil dari riwayat menghapus scan yang terkait juga. Cadangkan database untuk menyimpan riwayat; ekspor JSON naskah tidak memuat hasil pemeriksaan.
+
+Pengujian otomatis mencakup penskoran semua jenis, input ambigu, gambar tidak valid, penyimpanan, tinjauan dan konflik versi, serta pengiriman gambar ke gateway simulasi. Akurasi OCR/tulisan tangan harus diuji dengan contoh scan nyata dan model vision yang akan dipakai; hasil AI selalu memerlukan verifikasi guru. Installer atau portable 3.0 perlu dibuat ulang dari source dengan `npm run dist:desktop`; perubahan source tidak memperbarui executable rilis lama secara otomatis.
+
 SI-Ujian dapat dijalankan sebagai aplikasi web yang sudah ada atau sebagai aplikasi desktop mandiri.
 
 ## Aplikasi desktop
@@ -18,7 +60,7 @@ Simpan cadangan database `suji.sqlite` dan `encryption.key` bersama-sama. Kunci 
 
 ### Build desktop dari source
 
-**Prerequisites:** Node.js 22+ dan npm. PostgreSQL tidak diperlukan untuk mode desktop.
+**Prerequisites:** Node.js 22.13+ dan npm. PostgreSQL tidak diperlukan untuk mode desktop.
 
 ```bash
 npm ci
@@ -30,7 +72,7 @@ Artefak dibuat di folder `release/`. Build desktop hanya menghasilkan paket untu
 
 ## Menjalankan aplikasi web
 
-**Prerequisites:** Node.js 22+ dan PostgreSQL.
+**Prerequisites:** Node.js 22.13+ dan PostgreSQL.
 
 1. Install dependencies:
    `npm install`
@@ -54,13 +96,23 @@ Artefak dibuat di folder `release/`. Build desktop hanya menghasilkan paket untu
 
 The first login should be from the browser that currently contains your bank-soal data. If the server database is empty, the app imports that browser's saved data. Other browsers then load and sync the shared server data after login.
 
+## Notasi matematika
+
+Di **Tambah Soal → Manual** atau saat mengedit naskah, klik **∑ Rumus** pada kolom soal, opsi, atau jawaban. Pilih teks lalu klik tombol akar, pangkat, pecahan, log, dan simbol lainnya. Hasilnya terlihat langsung pada pratinjau.
+
+Rumus juga dapat diketik dengan LaTeX: `$\sqrt{25}$`, `$x^{2}$`, `$\frac{a}{b}$`, `$\log_{2}{8}$`, atau `$\pi r^{2}$`. Gunakan `$$...$$` untuk rumus terpisah; format `\(...\)` dan `\[...\]` juga didukung. Teks biasa dan simbol Unicode tetap dapat digunakan. Pada impor JSON, backslash harus di-escape, misalnya `"Nilai $\\sqrt{25}$ adalah ..."`.
+
+Rumus ditampilkan pada naskah, kunci, kisi-kisi, rubrik, serta kartu soal, termasuk cetak/Simpan sebagai PDF. Ekspor Word mengubah notasi aljabar standar menjadi persamaan Office yang dapat diedit. Notasi lanjutan yang belum didukung ekspor Word (misalnya matriks dan aksen) tetap disimpan sebagai sumber LaTeX agar isinya tidak hilang; gunakan cetak dari pratinjau untuk tampilan lengkap.
+
 ## Menggunakan API Gateway AI
+
+Default form menggunakan Gemini langsung: Base URL `https://generativelanguage.googleapis.com/v1beta/openai`, model utama `gemini-4-hydrogen`, dan model pembaca scan `gemini-4-hydrogen`. Tombol **Reset ke Gemini** menyiapkan profil baru dengan default tersebut dan key kosong. Masukkan API key Gemini dari Google AI Studio lalu klik **Simpan & gunakan**. Profil lama tetap tersimpan; membuka form atau memilih profil pada daftar belum mengganti API aktif sampai **Gunakan** atau **Simpan & gunakan** ditekan.
 
 Aplikasi mendukung gateway dengan format **OpenAI-compatible Chat Completions**, termasuk gateway agregator model seperti Ciora. Dari tombol **AI Gateway** di aplikasi, masukkan Base URL, nama model yang tersedia di gateway, dan API key. Base URL biasanya berakhiran `/v1`; aplikasi menambahkan `/chat/completions` secara otomatis.
 
 Gunakan tombol **Uji koneksi** untuk mengirim permintaan singkat ke model sebelum menyimpan konfigurasi. Jika gagal, aplikasi menampilkan penyebab umum seperti Base URL/model tidak ditemukan, API key ditolak, kuota habis, atau server gateway tidak dapat dijangkau. Pengujian memakai sedikit kuota API.
 
-Konfigurasi dan API key gateway disinkronkan ke server; API key dienkripsi di database menggunakan `APP_ENCRYPTION_KEY`. Hapus konfigurasi melalui tombol **Hapus konfigurasi** untuk kembali memakai Gemini dari `GEMINI_API_KEY`.
+Setiap profil menyimpan konfigurasi dan API key terenkripsi di database menggunakan `APP_ENCRYPTION_KEY`. Browser hanya menyimpan metadata dan ID profil aktif. Pilih profil pada daftar untuk memuat pengaturannya; kolom key sengaja kosong dan tidak perlu diisi ulang kecuali ingin menggantinya. **Hapus profil** hanya menghapus profil yang dipilih. Jika profil aktif dihapus, aplikasi tidak otomatis memilih profil lain; tanpa profil aktif, server menggunakan `GEMINI_API_KEY` bila tersedia.
 
 ## Migrasi dari WSL ke live server
 

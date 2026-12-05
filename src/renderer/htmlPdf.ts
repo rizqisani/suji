@@ -212,6 +212,34 @@ function waitForImages(rootEl: HTMLElement): Promise<void> {
   ).then(() => undefined);
 }
 
+const mathFontData = new Map<string, Promise<string>>();
+
+// SVG foreignObject images cannot load external font files. Embed the bundled
+// KaTeX fonts, including when the desktop app is used without internet access.
+async function embedMathFonts(css: string): Promise<string> {
+  const faces = Array.from(css.matchAll(/@font-face\s*\{[^}]*font-family:\s*["']?KaTeX_[^}]*\}/g));
+  const replacements = await Promise.all(faces.map(async ([face]) => {
+    const source = face.match(/url\(["']?([^"')]+\.woff2(?:\?[^"')]*)?)["']?\)/);
+    if (!source) return [face, face] as const;
+    const url = new URL(source[1], document.baseURI).href;
+    if (!mathFontData.has(url)) {
+      mathFontData.set(url, fetch(url).then((response) => {
+        if (!response.ok) throw new Error('Font matematika gagal dimuat');
+        return response.blob();
+      }).then((blob) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      })).catch((error) => { mathFontData.delete(url); throw error; }));
+    }
+    const data = await mathFontData.get(url)!;
+    return [face, face.replace(/src:[^;]+;/, `src: url("${data}") format("woff2");`)] as const;
+  }));
+  for (const [before, after] of replacements) css = css.replace(before, after);
+  return css;
+}
+
 /**
  * Inlines non-data-URI images into base64 data URIs so SVG <foreignObject>
  * never triggers network requests or canvas tainting.
@@ -368,7 +396,9 @@ async function renderWithForeignObjectPdf(
     ? preparedEl.getBoundingClientRect().height
     : Math.max(preparedEl.scrollHeight, preparedEl.getBoundingClientRect().height);
   const totalHeightPx = Math.max(1, Math.ceil(measuredHeightPx));
-  const rawCss = collectRawStylesheetText(false);
+  const rawCss = preparedEl.querySelector('.math-formula')
+    ? await embedMathFonts(collectRawStylesheetText(false))
+    : collectRawStylesheetText(false);
 
   const svgNs = 'http://www.w3.org/2000/svg';
   const xhtmlNs = 'http://www.w3.org/1999/xhtml';
@@ -624,6 +654,15 @@ export async function generateHtmlElementPdfBlob(
   preparedEl.removeAttribute('id');
   preparedEl.setAttribute('data-pdf-capture-root', 'true');
   preparedEl.querySelectorAll('.no-print').forEach((node) => node.remove());
+  preparedEl.querySelectorAll<HTMLElement>('.math-input').forEach((input) => {
+    const preview = input.querySelector<HTMLElement>('.math-preview');
+    if (preview) {
+      preview.style.display = 'block';
+      preview.style.border = 'none';
+      preview.style.fontSize = 'inherit';
+      input.replaceWith(preview);
+    }
+  });
 
   preparedEl.style.width = `${pageWidthPx}px`;
   preparedEl.style.maxWidth = 'none';
@@ -671,6 +710,7 @@ export async function generateHtmlElementPdfBlob(
 
   try {
     await waitForImages(preparedEl);
+    await document.fonts.ready;
     await new Promise((r) => requestAnimationFrame(() => r(undefined)));
 
     if (options.fitToOnePage) {

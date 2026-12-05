@@ -1,3 +1,4 @@
+import { renumberExamQuestions } from '../utils/matchingLayout';
 import React, { useState, useId } from 'react';
 import {
   ExamPackage,
@@ -247,7 +248,7 @@ export const ExamGeneratorModal: React.FC<ExamGeneratorModalProps> = ({
         },
       };
 
-      onExamGenerated(newPackage);
+      onExamGenerated(renumberExamQuestions({ ...newPackage, matching: newPackage.matching.map((q) => ({ ...q, numbering: 'per_pair' as const })) }, 1));
       onClose();
     } catch (err: any) {
       console.error(err);
@@ -643,7 +644,7 @@ export const ExamGeneratorModal: React.FC<ExamGeneratorModalProps> = ({
 
               <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-center">
                 <span className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Menjodohkan
+                  Menjodohkan (kelompok)
                 </span>
                 <input
                   type="number"

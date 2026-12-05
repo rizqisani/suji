@@ -1,3 +1,4 @@
+import { renumberExamQuestions } from '../utils/matchingLayout';
 import React, { useState } from 'react';
 import { ExamPackage, SchoolKopConfig } from '../types/exam';
 import { FileText, Sparkles, X, AlertCircle } from 'lucide-react';
@@ -139,7 +140,7 @@ export const TextToExamModal: React.FC<TextToExamModalProps> = ({
         },
       };
 
-      onExamGenerated(newPackage);
+      onExamGenerated(renumberExamQuestions({ ...newPackage, matching: newPackage.matching.map((q) => ({ ...q, numbering: 'per_pair' as const })) }, 1));
       onClose();
     } catch (err: any) {
       setErrorMessage(err.message || 'Gagal membuat naskah dari materi teks.');
@@ -251,7 +252,7 @@ export const TextToExamModal: React.FC<TextToExamModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Menjodohkan</label>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Menjodohkan (kelompok)</label>
               <input
                 type="number"
                 min={0}

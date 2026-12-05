@@ -7,6 +7,9 @@ import {
   EssayQuestion,
 } from '../types/exam';
 import { getCmcCorrectList, resolveStatementLabels } from './questionHelpers';
+import { cmcMaxScore, isMultiSelect, isMultiSelectScoring, multiSelectRubric } from './multiSelectScoring';
+import type { MultiSelectScoring } from '../types/exam';
+import { buildMatchingLayout, getMatchingNumbering } from './matchingLayout';
 
 export interface AnswerKeyJsonPayload {
   format: string;
@@ -37,6 +40,10 @@ export interface AnswerKeyJsonPayload {
       label?: string;
     }[];
     pembahasan?: string;
+    multiSelectScoring?: MultiSelectScoring;
+    score?: number;
+    batasPilihan?: number;
+    rubrik?: string;
   }[];
   kunciMenjodohkan?: {
     nomor: number;
@@ -46,6 +53,7 @@ export interface AnswerKeyJsonPayload {
       pasangan: string;
     }[];
     pembahasan?: string;
+    numbering?: 'per_pair' | 'group';
   }[];
   kunciIsianSingkat?: {
     nomor: number;
@@ -122,7 +130,7 @@ export function buildAnswerKeyJsonPayload(exam: ExamPackage): AnswerKeyJsonPaylo
         nomor: q.number,
         id: q.id,
         tipe: q.variant || (hasOptions ? 'multi_select' : 'benar_salah'),
-        ...(hasOptions ? { kunci: getCmcCorrectList(q.correctAnswer) } : {}),
+          ...(hasOptions ? { kunci: getCmcCorrectList(q.correctAnswer), score: cmcMaxScore(q), multiSelectScoring: q.multiSelectScoring || 'per_correct_capped', batasPilihan: getCmcCorrectList(q.correctAnswer).length, rubrik: multiSelectRubric(q) } : {}),
         ...(hasStatements
           ? {
               pernyataan: q.statements!.map((s, idx) => ({
@@ -142,7 +150,8 @@ export function buildAnswerKeyJsonPayload(exam: ExamPackage): AnswerKeyJsonPaylo
     payload.kunciMenjodohkan = matching.map((q) => ({
       nomor: q.number,
       id: q.id,
-      pasangan: q.pairs.map((p) => ({
+      numbering: getMatchingNumbering(q),
+      pasangan: buildMatchingLayout(q).pairAnswers.map((p) => ({
         premis: p.premise,
         pasangan: p.match,
       })),
@@ -353,6 +362,8 @@ function patchCmcQuestion(q: ComplexMultipleChoiceItem, entry: any): { updated: 
 
   let changed = false;
   const next: ComplexMultipleChoiceItem = { ...q };
+  if (isMultiSelectScoring(obj.multiSelectScoring)) { next.multiSelectScoring = obj.multiSelectScoring; changed = true; }
+  if (typeof obj.score === 'number' && Number.isFinite(obj.score) && obj.score >= 0 && obj.score <= 10000) { next.score = obj.score; changed = true; }
 
   const rawKey = obj.kunci ?? obj.correctAnswer ?? obj.correctAnswers ?? obj.kunciJawaban ?? obj.jawabanBenar;
   const rawStatements = obj.pernyataan ?? obj.statements;
@@ -416,6 +427,7 @@ function patchCmcQuestion(q: ComplexMultipleChoiceItem, entry: any): { updated: 
     changed = true;
   }
 
+  if (isMultiSelect(next)) next.score = cmcMaxScore(next);
   return { updated: next, changed };
 }
 
@@ -424,6 +436,7 @@ function patchMatchingQuestion(q: MatchingQuestion, entry: any): { updated: Matc
 
   let changed = false;
   const next: MatchingQuestion = { ...q };
+  if (entry.numbering === 'per_pair' || entry.numbering === 'group') { next.numbering = entry.numbering; changed = true; }
 
   const rawPairs = entry.pasangan ?? entry.pairs;
   if (Array.isArray(rawPairs) && rawPairs.length > 0) {

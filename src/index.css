@@ -1,4 +1,18 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+.math-formula { white-space: normal; }
+.math-formula .katex { font-size: 1.08em; }
+.math-display { display: block; max-width: 100%; overflow-x: auto; }
+.math-display .katex-display { margin: 0.5em 0; }
+.math-error { text-decoration: underline dotted #b45309; overflow-wrap: anywhere; }
+.math-input { text-align: left; }
+
+@media print {
+  .math-display { overflow: visible; }
+  .math-input { border: none !important; padding: 0 !important; background: white !important; }
+  .math-preview { border: none !important; margin: 0 !important; padding: 0 !important; font-size: inherit !important; }
+}
 
 @layer base {
   @page {

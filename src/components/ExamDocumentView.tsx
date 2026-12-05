@@ -1,3 +1,8 @@
+import { MathText } from './MathText';
+import { MathInput } from './MathInput';
+import { buildMatchingLayout, getMatchingNumbering, renumberExamQuestions } from '../utils/matchingLayout';
+import { cmcMaxScore, multiSelectRubric, multiSelectKeyProblem } from '../utils/multiSelectScoring';
+import type { MultiSelectScoring } from '../types/exam';
 import React, { useState } from 'react';
 import {
   ExamPackage,
@@ -51,6 +56,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
   const [fontFamily, setFontFamily] = useState<'times' | 'arial' | 'calibri'>('times');
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg'>('base');
   const [isEditable, setIsEditable] = useState(false);
+  const [cmcError, setCmcError] = useState('');
   const [aiEditTarget, setAiEditTarget] = useState<EditableQuestionItem | null>(null);
 
   const { kopConfig, examSummary, multipleChoice, complexMultipleChoice, matching, shortAnswer, essay } =
@@ -92,20 +98,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
 
   // Sequential renumbering across all 5 active sections
   const renumberAll = (nextPkg: ExamPackage): ExamPackage => {
-    let n = 1;
-    const mc = nextPkg.multipleChoice.map((q) => ({ ...q, number: n++ }));
-    const cmc = nextPkg.complexMultipleChoice.map((q) => ({ ...q, number: n++ }));
-    const mat = nextPkg.matching.map((q) => ({ ...q, number: n++ }));
-    const sa = nextPkg.shortAnswer.map((q) => ({ ...q, number: n++ }));
-    const es = nextPkg.essay.map((q) => ({ ...q, number: n++ }));
-    return {
-      ...nextPkg,
-      multipleChoice: mc,
-      complexMultipleChoice: cmc,
-      matching: mat,
-      shortAnswer: sa,
-      essay: es,
-    };
+    return renumberExamQuestions(nextPkg, 1);
   };
 
   // Handlers for deleting individual questions
@@ -344,7 +337,11 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
 
   // Handlers for editing CMC
   const handleUpdateCMCField = (id: string, patch: Partial<ComplexMultipleChoiceItem>) => {
-    const updated = complexMultipleChoice.map((q) => (q.id === id ? { ...q, ...patch } : q));
+    const updated = complexMultipleChoice.map((q) => {
+      if (q.id !== id) return q;
+      const next = { ...q, ...patch };
+      return { ...next, score: cmcMaxScore(next) };
+    });
     onUpdateExam({ ...exam, complexMultipleChoice: updated });
   };
 
@@ -410,8 +407,9 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
 
   // Handlers for editing Matching, ShortAnswer, Essay
   const handleUpdateMatchingField = (id: string, patch: Partial<MatchingQuestion>) => {
-    const updated = matching.map((q) => (q.id === id ? { ...q, ...patch } : q));
-    onUpdateExam({ ...exam, matching: updated });
+    const updated = matching.map((q) => (q.id === id ? { ...q, numbering: getMatchingNumbering(q), ...patch } : q));
+    const next = { ...exam, matching: updated };
+    onUpdateExam(patch.pairs || patch.numbering ? renumberExamQuestions(next) : next);
   };
 
   const handleUpdateSAField = (id: string, patch: Partial<ShortAnswerQuestion>) => {
@@ -650,7 +648,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
             <span className="font-bold block mb-1">PETUNJUK UMUM:</span>
             <ol className="list-decimal pl-5 space-y-0.5">
               {examSummary.generalInstructions.map((item, idx) => (
-                <li key={idx}>{item}</li>
+                <li key={idx}><MathText text={item} /></li>
               ))}
             </ol>
           </div>
@@ -745,16 +743,16 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                       {/* Stimulus wacana jika ada */}
                       {(q.stimulus || (isEditable && q.stimulus !== undefined)) && (
                         isEditable ? (
-                          <textarea
+                          <MathInput
                             rows={2}
                             value={q.stimulus || ''}
                             onChange={(e) => handleUpdateMCField(q.id, { stimulus: e.target.value || undefined })}
                             placeholder="Stimulus / Wacana (kosongkan untuk hapus)"
-                            className="no-print w-full text-xs italic p-1.5 border border-slate-300 rounded bg-white mb-1.5 font-serif"
+                            className="w-full text-xs italic p-1.5 border border-slate-300 rounded bg-white mb-1.5 font-serif"
                           />
                         ) : (
                           <div className="text-[9.5pt] italic bg-slate-100/70 p-2 border-l-2 border-slate-600 rounded-r mb-1.5 leading-relaxed whitespace-pre-line">
-                            {q.stimulus}
+                            <MathText text={q.stimulus} />
                           </div>
                         )
                       )}
@@ -764,14 +762,14 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                         <span className="font-bold w-6 shrink-0">{q.number}.</span>
                         <div className="flex-1">
                           {isEditable ? (
-                            <textarea
+                            <MathInput
                               rows={2}
                               value={q.question}
                               onChange={(e) => handleUpdateMCField(q.id, { question: e.target.value })}
                               className="w-full text-xs p-1 border border-slate-300 rounded font-serif bg-white"
                             />
                           ) : (
-                            <span className="text-justify font-medium whitespace-pre-line">{q.question}</span>
+                            <span className="text-justify font-medium whitespace-pre-line"><MathText text={q.question} /></span>
                           )}
                         </div>
                       </div>
@@ -797,14 +795,13 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                             <span className="font-bold w-5 shrink-0">{opt.key}.</span>
                             <div className="flex-1">
                               {isEditable ? (
-                                <input
-                                  type="text"
+                                <MathInput singleLine
                                   value={opt.text}
                                   onChange={(e) => handleUpdateMCOption(q.id, opt.key, e.target.value)}
                                   className="w-full text-xs px-1.5 py-0.5 border border-slate-300 rounded font-serif bg-white"
                                 />
                               ) : (
-                                <span>{opt.text}</span>
+                                <span><MathText text={opt.text} /></span>
                               )}
                             </div>
                             {isEditable && q.options.length > 2 && (
@@ -923,15 +920,15 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
 
                         {q.stimulus && (
                           isEditable ? (
-                            <textarea
+                            <MathInput
                               rows={2}
                               value={q.stimulus}
                               onChange={(e) => handleUpdateCMCField(q.id, { stimulus: e.target.value || undefined })}
-                              className="no-print w-full text-xs italic p-1.5 border border-slate-300 rounded bg-white mb-1.5 font-serif"
+                              className="w-full text-xs italic p-1.5 border border-slate-300 rounded bg-white mb-1.5 font-serif"
                             />
                           ) : (
                             <div className="text-[9.5pt] italic bg-slate-100/70 p-2 border-l-2 border-slate-600 rounded-r mb-1.5 whitespace-pre-line">
-                              {q.stimulus}
+                              <MathText text={q.stimulus} />
                             </div>
                           )
                         )}
@@ -940,18 +937,25 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                           <span className="font-bold w-6 shrink-0">{q.number}.</span>
                           <div className="flex-1 text-justify font-medium whitespace-pre-line">
                             {isEditable ? (
-                              <textarea
+                              <MathInput
                                 rows={2}
                                 value={q.question}
                                 onChange={(e) => handleUpdateCMCField(q.id, { question: e.target.value })}
                                 className="w-full text-xs p-1 border border-slate-300 rounded font-serif bg-white"
                               />
                             ) : (
-                              q.question
+                              <MathText text={q.question} />
                             )}
                           </div>
                         </div>
 
+                        {hasOptions && !hasStatements && <div className="ml-6 mt-1 text-[9pt]">
+                          <p>{multiSelectRubric(q)}</p>
+                          {isEditable && <label className="no-print mt-1 block font-sans">Rubrik multi-pilih <select aria-label={`Rubrik soal ${q.number}`} value={q.multiSelectScoring || 'per_correct_capped'} onChange={(event) => handleUpdateCMCField(q.id, { multiSelectScoring: event.target.value as MultiSelectScoring })} className="rounded border border-slate-300 bg-white p-1 text-[10px]">
+                            <option value="per_correct_capped">1 poin per pilihan benar; kelebihan pilihan = 0</option><option value="exact_match">Skor penuh hanya jika semua tepat</option>
+                          </select></label>}
+                          {isEditable && cmcError.startsWith(`No. ${q.number}:`) && <p role="alert" className="text-red-700">{cmcError}</p>}
+                        </div>}
                         {hasOptions && (
                           <div className="ml-6 mt-1.5 space-y-1">
                             {q.options!.map((opt, idx) => {
@@ -966,6 +970,9 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                                         const nextKeys = isChecked
                                           ? correctList.filter((k) => k !== upper)
                                           : [...correctList, upper];
+                                        const problem = multiSelectKeyProblem(q.options!, nextKeys);
+                                        if (problem) { setCmcError(`No. ${q.number}: ${problem}`); return; }
+                                        setCmcError('');
                                         handleUpdateCMCField(q.id, { correctAnswer: nextKeys });
                                       }}
                                       className={`no-print text-[10px] px-1.5 py-0.5 rounded font-sans font-bold border ${
@@ -983,8 +990,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                                   )}
                                   <span className="font-bold w-5 shrink-0">{opt.key}.</span>
                                   {isEditable ? (
-                                    <input
-                                      type="text"
+                                    <MathInput singleLine
                                       value={opt.text}
                                       onChange={(e) => {
                                         const nextOpts = q.options!.map((o, i) =>
@@ -995,7 +1001,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                                       className="flex-1 text-xs px-1.5 py-0.5 border border-slate-300 rounded font-serif bg-white"
                                     />
                                   ) : (
-                                    <span className="flex-1">{opt.text}</span>
+                                    <span className="flex-1"><MathText text={opt.text} /></span>
                                   )}
                                 </div>
                               );
@@ -1037,8 +1043,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                                   <tr key={i}>
                                     <td className="border border-black p-1.5">
                                       {isEditable ? (
-                                        <input
-                                          type="text"
+                                        <MathInput singleLine
                                           value={st.statement}
                                           onChange={(e) => {
                                             const nextSt = q.statements!.map((s, idx) =>
@@ -1049,7 +1054,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                                           className="w-full text-xs px-1.5 py-0.5 border border-slate-300 rounded font-serif bg-white"
                                         />
                                       ) : (
-                                        st.statement
+                                        <MathText text={st.statement} />
                                       )}
                                     </td>
                                     <td className="border border-black p-1.5 text-center font-mono">
@@ -1154,10 +1159,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
 
                 <div className="space-y-4">
                   {matching.map((q) => {
-                    const rightSide = [
-                      ...q.pairs.map((p) => p.match),
-                      ...(q.distractors || []),
-                    ];
+                    const layout = buildMatchingLayout(q);
 
                     return (
                       <div
@@ -1198,16 +1200,15 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                         )}
 
                         <div className="font-medium mb-2 whitespace-pre-line pr-14">
-                          <span className="font-bold">{q.number}.</span>{' '}
+                          <span className="font-bold">{layout.perPair ? `Soal Nomor ${layout.rangeLabel}:` : `${q.number}.`}</span>{' '}
                           {isEditable ? (
-                            <input
-                              type="text"
+                            <MathInput singleLine
                               value={q.instruction}
                               onChange={(e) => handleUpdateMatchingField(q.id, { instruction: e.target.value })}
                               className="w-full text-xs px-2 py-1 border border-slate-300 rounded font-serif bg-white mt-1"
                             />
                           ) : (
-                            q.instruction
+                            <MathText text={q.instruction} />
                           )}
                         </div>
 
@@ -1216,10 +1217,10 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                             <div className="font-bold text-[11px] text-slate-600">
                               Edit Pasangan Premis &harr; Jawaban:
                             </div>
+                            <label className="block">Penomoran premis <select aria-label={`Penomoran menjodohkan ${q.number}`} className="ml-2 rounded border border-slate-300 bg-white p-1" value={getMatchingNumbering(q)} onChange={(event) => handleUpdateMatchingField(q.id, { numbering: event.target.value as 'per_pair' | 'group' })}><option value="per_pair">Satu nomor per pasangan (17–20)</option><option value="group">Satu nomor per kelompok</option></select></label>
                             {q.pairs.map((p, idx) => (
                               <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                                <input
-                                  type="text"
+                                <MathInput singleLine
                                   value={p.premise}
                                   onChange={(e) => {
                                     const nextPairs = q.pairs.map((item, i) =>
@@ -1230,8 +1231,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                                   className="col-span-5 px-2 py-1 border border-slate-300 rounded font-serif"
                                 />
                                 <span className="col-span-1 text-center font-bold">&rarr;</span>
-                                <input
-                                  type="text"
+                                <MathInput singleLine
                                   value={p.match}
                                   onChange={(e) => {
                                     const nextPairs = q.pairs.map((item, i) =>
@@ -1269,27 +1269,27 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                             </button>
                           </div>
                         ) : (
-                          <div className="grid grid-cols-2 gap-4 border border-black p-2.5 rounded-xs text-[9.5pt]">
-                            <div>
+                          <div className="grid grid-cols-[42%_58%] border border-black text-[9.5pt]">
+                            <div className="min-w-0 p-2">
                               <div className="font-bold border-b border-slate-300 pb-1 mb-1.5">
                                 Kolom Premis (Kiri)
                               </div>
-                              <ol className="list-lower-alpha pl-4 space-y-1">
-                                {q.pairs.map((p, idx) => (
-                                  <li key={idx} className="pl-1">
-                                    {p.premise}
+                              <ol className="list-none space-y-1">
+                                {layout.pairAnswers.map((pair, idx) => (
+                                  <li key={idx} className="flex items-start gap-2">
+                                    <span className="shrink-0 tabular-nums">{pair.premiseLabel}.</span><span className="min-w-0"><MathText text={pair.premise} /></span>
                                   </li>
                                 ))}
                               </ol>
                             </div>
-                            <div className="border-l border-dashed border-slate-400 pl-4">
+                            <div className="min-w-0 border-l border-dashed border-slate-400 p-2">
                               <div className="font-bold border-b border-slate-300 pb-1 mb-1.5">
                                 Pilihan Jawaban (Kanan)
                               </div>
-                              <ul className="list-upper-roman pl-4 space-y-1">
-                                {rightSide.map((item, idx) => (
-                                  <li key={idx} className="pl-1">
-                                    {item}
+                              <ul className="list-none space-y-2">
+                                {layout.choices.map((choice, idx) => (
+                                  <li key={idx} className="flex items-start gap-2">
+                                    <span className="shrink-0">{choice.letter}.</span><span className="min-w-0"><MathText text={choice.text} /></span>
                                   </li>
                                 ))}
                               </ul>
@@ -1355,7 +1355,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
 
                       {q.stimulus && (
                         <div className="text-[9.5pt] italic bg-slate-100/70 p-2 border-l-2 border-slate-600 rounded-r mb-1 whitespace-pre-line">
-                          {q.stimulus}
+                          <MathText text={q.stimulus} />
                         </div>
                       )}
 
@@ -1363,14 +1363,14 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                         <span className="font-bold w-6 shrink-0">{q.number}.</span>
                         <div className="flex-1 font-medium text-justify whitespace-pre-line">
                           {isEditable ? (
-                            <textarea
+                            <MathInput
                               rows={2}
                               value={q.question}
                               onChange={(e) => handleUpdateSAField(q.id, { question: e.target.value })}
                               className="w-full text-xs p-1 border border-slate-300 rounded font-serif bg-white"
                             />
                           ) : (
-                            q.question
+                            <MathText text={q.question} />
                           )}
                         </div>
                       </div>
@@ -1378,8 +1378,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                       {isEditable ? (
                         <div className="no-print ml-6 mt-1 flex items-center gap-2 text-xs font-sans">
                           <span className="font-bold text-slate-600">Kunci:</span>
-                          <input
-                            type="text"
+                          <MathInput singleLine
                             value={q.correctAnswer}
                             onChange={(e) =>
                               handleUpdateSAField(q.id, {
@@ -1454,7 +1453,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
 
                       {q.stimulus && (
                         <div className="text-[9.5pt] italic bg-slate-100/70 p-2 border-l-2 border-slate-600 rounded-r mb-1 leading-relaxed whitespace-pre-line">
-                          {q.stimulus}
+                          <MathText text={q.stimulus} />
                         </div>
                       )}
 
@@ -1462,14 +1461,14 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                         <span className="font-bold w-6 shrink-0">{q.number}.</span>
                         <div className="flex-1 font-medium text-justify whitespace-pre-line">
                           {isEditable ? (
-                            <textarea
+                            <MathInput
                               rows={2}
                               value={q.question}
                               onChange={(e) => handleUpdateEssayField(q.id, { question: e.target.value })}
                               className="w-full text-xs p-1 border border-slate-300 rounded font-serif bg-white"
                             />
                           ) : (
-                            q.question
+                            <MathText text={q.question} />
                           )}
                         </div>
                       </div>
@@ -1477,7 +1476,7 @@ export const ExamDocumentView: React.FC<ExamDocumentViewProps> = ({
                       {isEditable ? (
                         <div className="no-print ml-6 mt-1 text-xs font-sans">
                           <span className="font-bold text-slate-600 block mb-0.5">Kunci / Pedoman Jawaban:</span>
-                          <textarea
+                          <MathInput
                             rows={2}
                             value={q.expectedAnswer}
                             onChange={(e) => handleUpdateEssayField(q.id, { expectedAnswer: e.target.value })}

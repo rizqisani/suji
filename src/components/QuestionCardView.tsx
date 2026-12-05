@@ -1,3 +1,6 @@
+import { MathText } from './MathText';
+import { cmcMaxScore } from '../utils/multiSelectScoring';
+import { buildMatchingLayout, getMatchingNumberRangeLabel } from '../utils/matchingLayout';
 import React from 'react';
 import { ExamPackage } from '../types/exam';
 import { DocumentToolbar } from './DocumentToolbar';
@@ -74,27 +77,27 @@ export const QuestionCardView: React.FC<QuestionCardViewProps> = ({ exam }) => {
                   </div>
                   <div>
                     <span className="font-bold block">Kunci Jawaban:</span>
-                    <span className="text-base font-black text-black">[{q.correctAnswer}]</span>
+                    <span className="text-base font-black text-black">[<MathText text={q.correctAnswer} />]</span>
                   </div>
                 </div>
 
                 <div className="p-2 border-b border-black text-[8.5pt]">
                   <span className="font-bold block">Indikator Soal:</span>
-                  <p>{q.indicator || 'Peserta didik dapat memilih respon yang benar berdasarkan konsep.'}</p>
+                  <p><MathText text={q.indicator || 'Peserta didik dapat memilih respon yang benar berdasarkan konsep.'} /></p>
                 </div>
 
                 <div className="p-3 bg-slate-50/40">
                   <span className="font-bold text-[9pt] block mb-1">Rumusan Butir Soal:</span>
                   {q.stimulus && (
                     <div className="italic text-[8.5pt] bg-slate-100 p-1.5 border-l-2 border-black mb-1.5 whitespace-pre-line">
-                      {q.stimulus}
+                      <MathText text={q.stimulus} />
                     </div>
                   )}
-                  <p className="font-medium text-justify whitespace-pre-line">{q.question}</p>
+                  <p className="font-medium text-justify whitespace-pre-line"><MathText text={q.question} /></p>
                   <div className="mt-2 space-y-0.5 pl-4 text-[9pt]">
                     {q.options.map((opt) => (
                       <div key={opt.key} className={opt.key === q.correctAnswer ? 'font-bold' : ''}>
-                        {opt.key}. {opt.text}
+                        {opt.key}. <MathText text={opt.text} />
                       </div>
                     ))}
                   </div>
@@ -151,7 +154,7 @@ export const QuestionCardView: React.FC<QuestionCardViewProps> = ({ exam }) => {
                     </div>
                     <div>
                       <span className="font-bold block">Skor Maksimal:</span>
-                      <span>{q.score ?? 3} Poin</span>
+                      <span>{cmcMaxScore(q)} Poin</span>
                     </div>
                     <div>
                       <span className="font-bold block">Kunci Jawaban:</span>
@@ -161,24 +164,24 @@ export const QuestionCardView: React.FC<QuestionCardViewProps> = ({ exam }) => {
 
                   <div className="p-2 border-b border-black text-[8.5pt]">
                     <span className="font-bold block">Indikator Soal:</span>
-                    <p>{q.indicator || 'Peserta didik dapat menganalisis dan menentukan pilihan jawaban yang benar.'}</p>
+                    <p><MathText text={q.indicator || 'Peserta didik dapat menganalisis dan menentukan pilihan jawaban yang benar.'} /></p>
                   </div>
 
                   <div className="p-3 bg-slate-50/40">
                     <span className="font-bold text-[9pt] block mb-1">Rumusan Butir Soal:</span>
                     {q.stimulus && (
                       <div className="italic text-[8.5pt] bg-slate-100 p-1.5 border-l-2 border-black mb-1.5 whitespace-pre-line">
-                        {q.stimulus}
+                        <MathText text={q.stimulus} />
                       </div>
                     )}
-                    <p className="font-medium text-justify whitespace-pre-line">{q.question}</p>
+                    <p className="font-medium text-justify whitespace-pre-line"><MathText text={q.question} /></p>
                     {hasOptions && (
                       <div className="mt-2 space-y-0.5 pl-4 text-[9pt]">
                         {q.options!.map((opt) => {
                           const isCorrect = correctList.includes(opt.key.trim().toUpperCase());
                           return (
                             <div key={opt.key} className={isCorrect ? 'font-bold' : ''}>
-                              {opt.key}. {opt.text} {isCorrect ? '✓' : ''}
+                              {opt.key}. <MathText text={opt.text} /> {isCorrect ? '✓' : ''}
                             </div>
                           );
                         })}
@@ -188,7 +191,7 @@ export const QuestionCardView: React.FC<QuestionCardViewProps> = ({ exam }) => {
                       <div className="mt-2 space-y-0.5 pl-4 text-[8.5pt]">
                         {q.statements!.map((st, idx) => (
                           <div key={idx}>
-                            • {st.statement} —{' '}
+                            • <MathText text={st.statement} /> —{' '}
                             <strong>[{(st.isCorrect ? stmtLabels.positive : stmtLabels.negative).toUpperCase()}]</strong>
                           </div>
                         ))}
@@ -208,7 +211,7 @@ export const QuestionCardView: React.FC<QuestionCardViewProps> = ({ exam }) => {
                       <td className="p-1.5 border-r border-black w-1/4">Satuan Pendidikan</td>
                       <td className="p-1.5 border-r border-black w-1/4">{kopConfig.schoolName}</td>
                       <td className="p-1.5 border-r border-black w-1/4">Bentuk Soal</td>
-                      <td className="p-1.5 w-1/4 font-bold">Menjodohkan (No. {q.number})</td>
+                      <td className="p-1.5 w-1/4 font-bold">Menjodohkan (No. {getMatchingNumberRangeLabel(q)})</td>
                     </tr>
                     <tr>
                       <td className="p-1.5 border-r border-black font-bold">Mata Pelajaran</td>
@@ -220,15 +223,15 @@ export const QuestionCardView: React.FC<QuestionCardViewProps> = ({ exam }) => {
                 </table>
                 <div className="p-2 border-b border-black text-[8.5pt]">
                   <span className="font-bold block">Indikator Soal:</span>
-                  <p>{q.indicator || 'Peserta didik dapat memasangkan premis dan respon dengan tepat.'}</p>
+                  <p><MathText text={q.indicator || 'Peserta didik dapat memasangkan premis dan respon dengan tepat.'} /></p>
                 </div>
                 <div className="p-3">
                   <span className="font-bold text-[9pt] block mb-1">Rumusan Butir Soal:</span>
-                  <p className="font-medium text-justify whitespace-pre-line">{q.instruction}</p>
+                  <p className="font-medium text-justify whitespace-pre-line"><MathText text={q.instruction} /></p>
                   <div className="mt-2 bg-slate-50 p-2 border border-slate-300 text-[8.5pt] space-y-0.5">
                     <span className="font-bold block">Kunci Pasangan:</span>
-                    {q.pairs.map((p, idx) => (
-                      <div key={idx}>• {p.premise} &rarr; <strong>{p.match}</strong></div>
+                    {buildMatchingLayout(q).pairAnswers.map((p, idx) => (
+                      <div key={idx}>{p.premiseLabel}. <MathText text={p.premise} /> &rarr; <strong>{p.letter}. <MathText text={p.match} /></strong></div>
                     ))}
                   </div>
                 </div>
@@ -256,21 +259,21 @@ export const QuestionCardView: React.FC<QuestionCardViewProps> = ({ exam }) => {
                 </table>
                 <div className="p-2 border-b border-black text-[8.5pt]">
                   <span className="font-bold block">Indikator Soal:</span>
-                  <p>{q.indicator || 'Peserta didik dapat melengkapi jawaban singkat dengan tepat.'}</p>
+                  <p><MathText text={q.indicator || 'Peserta didik dapat melengkapi jawaban singkat dengan tepat.'} /></p>
                 </div>
                 <div className="p-3">
                   <span className="font-bold text-[9pt] block mb-1">Rumusan Butir Soal:</span>
                   {q.stimulus && (
                     <div className="italic text-[8.5pt] bg-slate-100 p-1.5 border-l-2 border-black mb-1.5 whitespace-pre-line">
-                      {q.stimulus}
+                      <MathText text={q.stimulus} />
                     </div>
                   )}
-                  <p className="font-medium text-justify whitespace-pre-line">{q.question}</p>
+                  <p className="font-medium text-justify whitespace-pre-line"><MathText text={q.question} /></p>
                   <div className="mt-2 bg-slate-50 p-2 border border-slate-300 text-[8.5pt]">
                     <span className="font-bold block">Kunci Jawaban:</span>
-                    <div className="font-bold text-slate-900">{q.expectedAnswer || q.correctAnswer}</div>
+                    <div className="font-bold text-slate-900"><MathText text={q.expectedAnswer || q.correctAnswer} /></div>
                     {q.acceptedAnswers && q.acceptedAnswers.length > 0 && (
-                      <div className="italic text-slate-600">Variasi diterima: {q.acceptedAnswers.join(' / ')}</div>
+                      <div className="italic text-slate-600">Variasi diterima: <MathText text={q.acceptedAnswers.join(' / ')} /></div>
                     )}
                   </div>
                 </div>
@@ -299,20 +302,20 @@ export const QuestionCardView: React.FC<QuestionCardViewProps> = ({ exam }) => {
 
                 <div className="p-2 border-b border-black text-[8.5pt]">
                   <span className="font-bold block">Indikator Soal:</span>
-                  <p>{q.indicator || 'Peserta didik dapat menganalisis dan merumuskan jawaban mendalam.'}</p>
+                  <p><MathText text={q.indicator || 'Peserta didik dapat menganalisis dan merumuskan jawaban mendalam.'} /></p>
                 </div>
 
                 <div className="p-3">
                   <span className="font-bold text-[9pt] block mb-1">Rumusan Butir Soal:</span>
                   {q.stimulus && (
                     <div className="italic text-[8.5pt] bg-slate-100 p-1.5 border-l-2 border-black mb-1.5 whitespace-pre-line">
-                      {q.stimulus}
+                      <MathText text={q.stimulus} />
                     </div>
                   )}
-                  <p className="font-medium text-justify whitespace-pre-line">{q.question}</p>
+                  <p className="font-medium text-justify whitespace-pre-line"><MathText text={q.question} /></p>
                   <div className="mt-2 bg-slate-50 p-2 border border-slate-300 text-[8.5pt]">
                     <span className="font-bold block">Pedoman Kunci Jawaban:</span>
-                    <p className="whitespace-pre-line text-slate-800">{q.expectedAnswer}</p>
+                    <p className="whitespace-pre-line text-slate-800"><MathText text={q.expectedAnswer} /></p>
                   </div>
                 </div>
               </div>

@@ -1,7 +1,7 @@
 {
   "name": "suji",
   "private": true,
-  "version": "2.0.6",
+  "version": "3.6.2",
   "author": {
     "name": "Rizqi Sani",
     "email": "rizqisani@gmail.com"
@@ -25,6 +25,7 @@
     "@google/genai": "^2.32.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "@xmldom/xmldom": "^0.9.12",
     "better-sqlite3": "^13.2.0",
     "docx": "^9.15.1",
     "dotenv": "^17.2.3",
@@ -32,8 +33,10 @@
     "express": "^4.21.2",
     "html2pdf.js": "^0.14.0",
     "jspdf": "^4.2.1",
+    "katex": "^0.19.1",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
@@ -52,6 +55,7 @@
     "electron": "^45.3.2",
     "electron-builder": "^26.0.12",
     "esbuild": "^0.28.0",
+    "fflate": "^0.8.3",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2"
   },

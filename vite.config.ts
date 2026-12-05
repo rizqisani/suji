@@ -1,11 +1,20 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import fs from 'node:fs';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), {
+      name: 'bundle-pdfjs-assets',
+      apply: 'build',
+      closeBundle() {
+        for (const folder of ['cmaps', 'standard_fonts', 'wasm']) {
+          fs.cpSync(path.resolve('node_modules/pdfjs-dist', folder), path.resolve('dist/pdfjs', folder), { recursive: true });
+        }
+      },
+    }],
     resolve: {
       alias: {
         '@': path.resolve('.'),

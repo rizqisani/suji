@@ -13,6 +13,8 @@ import {
   ScoringGuidelines,
 } from '../types/exam';
 import { DEFAULT_KOP_CONFIG, DEFAULT_GENERAL_INSTRUCTIONS } from '../data/curriculumData';
+import { cmcMaxScore, isMultiSelectScoring } from './multiSelectScoring';
+import { inferImportedMatchingNumbering } from './matchingLayout';
 import { NaskahUjianData } from '../schema/naskahUjianSchema';
 
 export interface ImportResult {
@@ -537,7 +539,7 @@ function buildNormalizedCMCItem(q: any, idx: number, explicitNum: number): Compl
   const rawStimulus = q.stimulus ?? q.wacana ?? q.bacaan;
   const stimulus = Array.isArray(rawStimulus) ? rawStimulus.join('\n\n') : rawStimulus;
 
-  return {
+  const item: ComplexMultipleChoiceItem = {
     id: q.id || `cmc-${idx + 1}-${Date.now()}`,
     number: explicitNum,
     ...(inferredVariant ? { variant: inferredVariant } : {}),
@@ -552,7 +554,9 @@ function buildNormalizedCMCItem(q: any, idx: number, explicitNum: number): Compl
     ...(extractMaterialScope(q) ? { materialScope: extractMaterialScope(q) } : {}),
     indicator: q.indicator || q.indikator || '',
     score: q.score ?? q.skor ?? 2,
+    ...(isMultiSelectScoring(q.multiSelectScoring) ? { multiSelectScoring: q.multiSelectScoring } : {}),
   };
+  return { ...item, score: cmcMaxScore(item) };
 }
 
 function normalizeTrueFalseMcItem(q: any, num: number, idxFallback: number): MultipleChoiceQuestion {
@@ -738,16 +742,17 @@ function convertNaskahUjianDataToExamPackage(
         if (q.nomor != null || q.number != null) qNumber = Math.max(qNumber, num + 1);
         const premis = q.premis || [];
         const pilihan = q.pilihan || [];
-        const pairs = premis.map((prem: string, idx: number) => ({
+        const pairs = Array.isArray(q.pairs) ? q.pairs : premis.map((prem: string, idx: number) => ({
           premise: prem,
           match: pilihan[idx] || '',
         }));
         matching.push({
+          numbering: q.numbering === 'per_pair' || q.numbering === 'group' ? q.numbering : undefined,
           id: q.id || `m-${num}-${Date.now()}`,
           number: num,
           instruction: q.teks || q.instruction || 'Pasangkan premis di kolom kiri dengan pilihan yang tepat di kolom kanan!',
           pairs,
-          distractors: pilihan.slice(premis.length),
+          distractors: q.distractors || pilihan.slice(premis.length),
           explanation: q.pembahasan || '',
           cognitiveLevel: q.cognitiveLevel || 'C3',
           ...(extractMaterialScope(q) ? { materialScope: extractMaterialScope(q) } : {}),
@@ -812,7 +817,7 @@ function convertNaskahUjianDataToExamPackage(
     kopConfig,
     multipleChoice,
     complexMultipleChoice,
-    matching,
+    matching: inferImportedMatchingNumbering(matching, [...multipleChoice, ...complexMultipleChoice, ...shortAnswer, ...essay]),
     shortAnswer,
     essay,
     scoringGuidelines,
@@ -899,6 +904,7 @@ export function normalizeSingleExam(raw: any, fallbackKop: SchoolKopConfig = DEF
           match: p.match || p.jawaban || p.kanan || '',
         }));
         matching.push({
+          numbering: q.numbering === 'per_pair' || q.numbering === 'group' ? q.numbering : undefined,
           id: q.id || `m-${idx + 1}-${Date.now()}`,
           number: num,
           instruction: q.instruction || q.instruksi || q.question || q.teks || 'Jodohkan kolom kiri dan kanan:',
@@ -985,6 +991,7 @@ export function normalizeSingleExam(raw: any, fallbackKop: SchoolKopConfig = DEF
       const num = q.number ?? q.nomor ?? qCount++;
       if (q.number != null || q.nomor != null) qCount = Math.max(qCount, num + 1);
       matching.push({
+          numbering: q.numbering === 'per_pair' || q.numbering === 'group' ? q.numbering : undefined,
         id: q.id || `m-${idx + 1}-${Date.now()}`,
         number: num,
         instruction: q.instruction || q.instruksi || q.teks || 'Jodohkan kolom kiri dan kanan:',
@@ -1107,6 +1114,7 @@ export function normalizeSingleExam(raw: any, fallbackKop: SchoolKopConfig = DEF
       } else if (hasPairs || qType.includes('jodoh') || qType.includes('match')) {
         const pairsRaw = q.pairs || q.pasangan || [];
         matching.push({
+          numbering: q.numbering === 'per_pair' || q.numbering === 'group' ? q.numbering : undefined,
           id: q.id || `m-${idx + 1}-${Date.now()}`,
           number: num,
           instruction: q.instruction || q.instruksi || q.question || q.teks || 'Jodohkan kolom kiri dan kanan:',
@@ -1201,7 +1209,7 @@ export function normalizeSingleExam(raw: any, fallbackKop: SchoolKopConfig = DEF
     kopConfig,
     multipleChoice,
     complexMultipleChoice,
-    matching,
+    matching: inferImportedMatchingNumbering(matching, [...multipleChoice, ...complexMultipleChoice, ...shortAnswer, ...essay]),
     shortAnswer,
     essay,
     scoringGuidelines,

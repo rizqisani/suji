@@ -1,3 +1,4 @@
+import { getMatchingSlotCount } from '../utils/matchingLayout';
 import React from 'react';
 import { ExamPackage } from '../types/exam';
 import { ViewTab } from './Navbar';
@@ -19,6 +20,7 @@ import {
   GraduationCap,
   X,
   ShieldCheck,
+  ScanLine,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -37,6 +39,8 @@ interface SidebarProps {
   savedCount: number;
   isMobileOpen: boolean;
   onMobileClose: () => void;
+  isGradingActive?: boolean;
+  onOpenGrading?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -55,11 +59,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   savedCount,
   isMobileOpen,
   onMobileClose,
+  isGradingActive,
+  onOpenGrading,
 }) => {
   // Question counts
   const mcCount = exam.multipleChoice?.length || 0;
   const cmcCount = exam.complexMultipleChoice?.length || 0;
-  const matchCount = exam.matching?.length || 0;
+  const matchCount = exam.matching?.reduce((sum, q) => sum + getMatchingSlotCount(q), 0) || 0;
   const shortCount = exam.shortAnswer?.length || 0;
   const essayCount = exam.essay?.length || 0;
   const totalQuestions = mcCount + cmcCount + matchCount + shortCount + essayCount;
@@ -77,16 +83,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <div className="h-full flex flex-col justify-between overflow-y-auto scrollbar-thin scrollbar-thumb-slate-300">
       {/* Top Header / Brand */}
       <div>
-        <div className={`p-4 border-b border-slate-200 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
+        <div className={`p-3 border-b border-slate-200 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
           {!isCollapsed ? (
-            <div className="flex items-center space-x-2.5 overflow-hidden">
+            <div className="flex items-center space-x-2 overflow-hidden">
               <div className="w-8 h-8 rounded-lg bg-linear-to-br from-blue-700 to-indigo-800 flex items-center justify-center text-white shrink-0 shadow-xs">
                 <GraduationCap className="w-4 h-4 text-amber-300" />
               </div>
               <div className="truncate">
                 <div className="flex items-center space-x-1.5">
                   <span className="font-black text-sm text-slate-900 tracking-tight">SI-UJIAN</span>
-                  <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-1.5 py-0.2 rounded">v2.0</span>
+                  <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-1.5 py-0.2 rounded">v3.0</span>
                 </div>
                 <p className="text-[10px] text-slate-500 truncate">{exam.examSummary.subject || 'Naskah Ujian'}</p>
               </div>
@@ -120,16 +126,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Section: Navigasi Dokumen Ujian */}
-        <div className="p-3 border-b border-slate-200">
+        <div className="p-2.5 border-b border-slate-200">
           {!isCollapsed && (
-            <div className="px-2 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Dokumen Ujian
             </div>
           )}
-          <nav className="space-y-1">
+          <nav className="space-y-0.5">
             {docNavItems.map((item) => {
               const Icon = item.icon;
-              const isActive = activeTab === item.id;
+              const isActive = !isGradingActive && activeTab === item.id;
               return (
                 <button
                   key={item.id}
@@ -140,15 +146,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   title={item.label}
                   className={`w-full flex items-center rounded-xl transition ${
                     isCollapsed
-                      ? 'justify-center p-2.5'
-                      : 'justify-between px-3 py-2 text-xs font-semibold'
+                      ? 'justify-center p-2'
+                      : 'justify-between px-2.5 py-1.5 text-xs font-semibold'
                   } ${
                     isActive
                       ? 'bg-blue-700 text-white shadow-xs shadow-blue-600/30 font-bold'
                       : 'text-slate-700 hover:bg-slate-100/90 hover:text-slate-900'
                   }`}
                 >
-                  <div className={`flex items-center space-x-2.5 ${isCollapsed ? 'justify-center' : ''}`}>
+                  <div className={`flex items-center space-x-2 ${isCollapsed ? 'justify-center' : ''}`}>
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-500'}`} />
                     {!isCollapsed && <span className="truncate">{item.label}</span>}
                   </div>
@@ -169,10 +175,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </nav>
         </div>
 
+        {onOpenGrading && <div className="border-b border-slate-200 p-2.5">
+          {!isCollapsed && <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Penilaian siswa</div>}
+          <button title="Pemeriksaan Jawaban dari PDF atau Foto" onClick={() => { onOpenGrading(); if (isMobileOpen) onMobileClose(); }}
+            className={`flex w-full items-center rounded-xl text-xs font-semibold transition ${isCollapsed ? 'justify-center p-2' : 'gap-2.5 px-2.5 py-2'} ${isGradingActive ? 'bg-indigo-700 text-white' : 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'}`}>
+            <ScanLine className="h-4 w-4 shrink-0" />{!isCollapsed && <span>Pemeriksaan Jawaban</span>}
+          </button>
+        </div>}
+
         {/* Section: Aksi & Pembuatan Soal */}
-        <div className="p-3 border-b border-slate-200 space-y-1">
+        <div className="p-2.5 border-b border-slate-200 space-y-0.5">
           {!isCollapsed && (
-            <div className="px-2 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Aksi & Generator AI
             </div>
           )}
@@ -186,8 +200,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Buat Naskah Baru dengan AI"
             className={`w-full flex items-center rounded-xl transition ${
               isCollapsed
-                ? 'justify-center p-2.5'
-                : 'px-3 py-2 text-xs font-bold'
+                ? 'justify-center p-2'
+                : 'px-2.5 py-1.5 text-xs font-bold'
             } bg-linear-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white shadow-xs`}
           >
             <Sparkles className="w-4 h-4 text-amber-300 shrink-0 animate-pulse" />
@@ -203,8 +217,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Generate dari Teks / Modul Pembelajaran"
             className={`w-full flex items-center rounded-xl transition ${
               isCollapsed
-                ? 'justify-center p-2.5'
-                : 'px-3 py-2 text-xs font-semibold'
+                ? 'justify-center p-2'
+                : 'px-2.5 py-1.5 text-xs font-semibold'
             } bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200`}
           >
             <FileText className="w-4 h-4 text-emerald-700 shrink-0" />
@@ -220,8 +234,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Tambah 1 Butir Soal Baru (AI)"
             className={`w-full flex items-center rounded-xl transition ${
               isCollapsed
-                ? 'justify-center p-2.5'
-                : 'px-3 py-2 text-xs font-semibold'
+                ? 'justify-center p-2'
+                : 'px-2.5 py-1.5 text-xs font-semibold'
             } text-slate-700 hover:bg-slate-100`}
           >
             <PlusCircle className="w-4 h-4 text-blue-600 shrink-0" />
@@ -238,8 +252,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Audit & Validasi Mutu Seluruh Naskah dengan AI"
               className={`w-full flex items-center rounded-xl transition ${
                 isCollapsed
-                  ? 'justify-center p-2.5'
-                  : 'px-3 py-2 text-xs font-semibold'
+                  ? 'justify-center p-2'
+                  : 'px-2.5 py-1.5 text-xs font-semibold'
               } bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200`}
             >
               <ShieldCheck className="w-4 h-4 text-indigo-700 shrink-0" />
@@ -256,8 +270,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Acak Soal Menjadi Paket B"
             className={`w-full flex items-center rounded-xl transition ${
               isCollapsed
-                ? 'justify-center p-2.5'
-                : 'px-3 py-2 text-xs font-semibold'
+                ? 'justify-center p-2'
+                : 'px-2.5 py-1.5 text-xs font-semibold'
             } text-slate-700 hover:bg-slate-100`}
           >
             <Shuffle className="w-4 h-4 text-indigo-600 shrink-0" />
@@ -273,8 +287,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Pengaturan Kop Sekolah & Tanda Tangan"
             className={`w-full flex items-center rounded-xl transition ${
               isCollapsed
-                ? 'justify-center p-2.5'
-                : 'px-3 py-2 text-xs font-semibold'
+                ? 'justify-center p-2'
+                : 'px-2.5 py-1.5 text-xs font-semibold'
             } text-slate-700 hover:bg-slate-100`}
           >
             <Building2 className="w-4 h-4 text-slate-600 shrink-0" />
@@ -290,11 +304,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Buka Bank Soal Tersimpan"
             className={`w-full flex items-center rounded-xl transition ${
               isCollapsed
-                ? 'justify-center p-2.5'
-                : 'justify-between px-3 py-2 text-xs font-semibold'
+                ? 'justify-center p-2'
+                : 'justify-between px-2.5 py-1.5 text-xs font-semibold'
             } text-slate-700 hover:bg-slate-100`}
           >
-            <div className="flex items-center space-x-2.5">
+            <div className="flex items-center space-x-2">
               <FolderArchive className="w-4 h-4 text-amber-600 shrink-0" />
               {!isCollapsed && <span className="truncate">Bank Soal</span>}
             </div>
@@ -308,11 +322,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Section: Ringkasan Butir Soal (Expanded Only) */}
         {!isCollapsed && (
-          <div className="p-3">
-            <div className="px-2 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="p-2.5">
+            <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Komposisi Butir Soal
             </div>
-            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-[11px] space-y-1.5 text-slate-600">
+            <div className="bg-slate-50 p-2 rounded-xl border border-slate-200 text-[11px] space-y-1 text-slate-600">
               <div className="flex justify-between items-center">
                 <span>Pilihan Ganda:</span>
                 <span className="font-bold text-slate-800">{mcCount} butir</span>
@@ -344,7 +358,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Bottom Profile / Quick Info */}
       {!isCollapsed ? (
-        <div className="p-3 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-500">
+        <div className="p-2.5 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-500">
           <div className="font-bold text-slate-700 truncate">{exam.kopConfig.schoolName || 'Sekolah'}</div>
           <div className="text-[10px] text-slate-400 truncate">
             {exam.examSummary.examType} · {exam.examSummary.grade}

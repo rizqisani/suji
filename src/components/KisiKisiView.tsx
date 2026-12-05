@@ -1,3 +1,7 @@
+import { getMatchingNumberRangeLabel, matchingMaxScore } from '../utils/matchingLayout';
+import { MathText } from './MathText';
+import { cmcMaxScore } from '../utils/multiSelectScoring';
+import { MathInput } from './MathInput';
 import React, { useState } from 'react';
 import { ExamPackage, QuestionType } from '../types/exam';
 import { DocumentToolbar } from './DocumentToolbar';
@@ -37,7 +41,7 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
     indikator: string;
     level: string;
     bentuk: string;
-    noSoal: number;
+    noSoal: number | string;
     skor: number;
   }[] = [];
 
@@ -69,7 +73,7 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
       level: q.cognitiveLevel || 'L3 (Penalaran / HOTS)',
       bentuk: getCmcVariantBadgeLabel(q),
       noSoal: q.number,
-      skor: q.score ?? 3,
+      skor: cmcMaxScore(q),
     });
   });
 
@@ -84,8 +88,8 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
         'Peserta didik dapat memasangkan konsep premis dengan respon yang sesuai.',
       level: q.cognitiveLevel || 'L2 (Aplikasi)',
       bentuk: 'Menjodohkan',
-      noSoal: q.number,
-      skor: q.score ?? 4,
+      noSoal: getMatchingNumberRangeLabel(q),
+      skor: matchingMaxScore(q),
     });
   });
 
@@ -341,7 +345,7 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
                   <td className="border border-black p-1.5 text-center font-bold">{row.no}</td>
                   <td className="border border-black p-1.5 font-medium">
                     {isEditing ? (
-                      <textarea
+                      <MathInput
                         rows={2}
                         value={row.materi}
                         onChange={(e) =>
@@ -349,15 +353,15 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
                             materialScope: e.target.value,
                           })
                         }
-                        className="no-print w-full text-[8.5pt] p-1 border border-slate-300 rounded font-serif bg-white"
+                        className="w-full text-[8.5pt] p-1 border border-slate-300 rounded font-serif bg-white"
                       />
                     ) : (
-                      row.materi
+                      <MathText text={row.materi} />
                     )}
                   </td>
                   <td className="border border-black p-1.5 leading-relaxed text-justify">
                     {isEditing ? (
-                      <textarea
+                      <MathInput
                         rows={2}
                         value={row.indikator}
                         onChange={(e) =>
@@ -365,10 +369,10 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
                             indicator: e.target.value,
                           })
                         }
-                        className="no-print w-full text-[8.5pt] p-1 border border-slate-300 rounded font-serif bg-white"
+                        className="w-full text-[8.5pt] p-1 border border-slate-300 rounded font-serif bg-white"
                       />
                     ) : (
-                      row.indikator
+                      <MathText text={row.indikator} />
                     )}
                   </td>
                   <td className="border border-black p-1.5 text-center font-sans text-[8.5pt]">

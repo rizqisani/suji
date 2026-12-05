@@ -1,3 +1,6 @@
+import { MathText } from './MathText';
+import { buildMatchingLayout, getMatchingNumberRangeLabel } from '../utils/matchingLayout';
+import { multiSelectRubric } from '../utils/multiSelectScoring';
 import React, { useState } from 'react';
 import { ExamPackage } from '../types/exam';
 import { DocumentKopHeader } from './DocumentKopHeader';
@@ -122,7 +125,7 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                     <div className="text-[9pt] text-slate-500 font-sans border-b border-slate-200">
                       No. {q.number}
                     </div>
-                    <div className="text-base font-black text-black mt-0.5">{q.correctAnswer}</div>
+                    <div className="text-base font-black text-black mt-0.5"><MathText text={q.correctAnswer} /></div>
                   </div>
                 ))}
               </div>
@@ -151,7 +154,7 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                       <tr key={q.id} className="break-inside-avoid">
                         <td className="border border-black p-1.5 text-center font-bold">{q.number}</td>
                         <td className="border border-black p-1.5 text-center font-extrabold text-[11pt]">
-                          {q.correctAnswer}
+                          <MathText text={q.correctAnswer} />
                           {variantLabel && (
                             <div className="text-[7.5pt] font-normal font-sans text-slate-600 mt-0.5">
                               {variantLabel}
@@ -162,7 +165,7 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                           {q.cognitiveLevel || 'L2'}
                         </td>
                         <td className="border border-black p-1.5 leading-relaxed text-justify whitespace-pre-line">
-                          {q.explanation || 'Jawaban didasarkan pada konsep keilmuan yang baku.'}
+                          <MathText text={q.explanation || 'Jawaban didasarkan pada konsep keilmuan yang baku.'} />
                         </td>
                       </tr>
                     );
@@ -188,7 +191,7 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                     <div key={q.id} className="border border-black p-2.5 rounded-sm text-[9.5pt] break-inside-avoid">
                       <div className="flex items-start justify-between gap-2 mb-1.5">
                         <div className="font-bold whitespace-pre-line">
-                          Nomor {q.number}: {q.question}
+                          Nomor {q.number}: <MathText text={q.question} />
                         </div>
                         {hasOptions && correctList.length > 0 && (
                           <span className="shrink-0 px-2 py-0.5 border border-black bg-slate-100 font-black text-[9.5pt]">
@@ -197,13 +200,14 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                         )}
                       </div>
 
+                      {hasOptions && !hasStatements && <p className="mb-2 text-[9pt]">Rubrik: {multiSelectRubric(q)}</p>}
                       {hasOptions && (
                         <div className="pl-3 space-y-0.5 mb-1.5">
                           {q.options!.map((opt) => {
                             const isChecked = correctList.includes(opt.key.trim().toUpperCase());
                             return (
                               <div key={opt.key} className={isChecked ? 'font-bold text-black' : 'text-slate-600'}>
-                                [{isChecked ? '✓' : ' '}] {opt.key}. {opt.text}
+                                [{isChecked ? '✓' : ' '}] {opt.key}. <MathText text={opt.text} />
                               </div>
                             );
                           })}
@@ -216,7 +220,7 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                             const lbl = resolveStatementLabels(q);
                             return (
                               <li key={i}>
-                                &quot;{st.statement}&quot; &rarr;{' '}
+                                &quot;<MathText text={st.statement} />&quot; &rarr;{' '}
                                 <span
                                   className={`font-black ${
                                     st.isCorrect ? 'text-black' : 'text-slate-800'
@@ -232,7 +236,7 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
 
                       {q.explanation && (
                         <div className="mt-1.5 text-[9pt] italic text-slate-700 whitespace-pre-line">
-                          Pembahasan: {q.explanation}
+                          Pembahasan: <MathText text={q.explanation} />
                         </div>
                       )}
                     </div>
@@ -252,7 +256,7 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                 {matching.map((q) => (
                   <div key={q.id} className="border border-black p-2.5 rounded-sm text-[9.5pt]">
                     <div className="font-bold mb-1 whitespace-pre-line">
-                      Nomor {q.number}: {q.instruction}
+                      Nomor {getMatchingNumberRangeLabel(q)}: <MathText text={q.instruction} />
                     </div>
                     <table className="w-full border-collapse border border-black mt-1">
                       <thead>
@@ -262,10 +266,10 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {q.pairs.map((p, idx) => (
+                        {buildMatchingLayout(q).pairAnswers.map((p, idx) => (
                           <tr key={idx}>
-                            <td className="border border-black p-1 pl-2">{p.premise}</td>
-                            <td className="border border-black p-1 pl-2 font-bold">{p.match}</td>
+                            <td className="border border-black p-1 pl-2">{p.premiseLabel}. <MathText text={p.premise} /></td>
+                            <td className="border border-black p-1 pl-2 font-bold">{p.letter}. <MathText text={p.match} /></td>
                           </tr>
                         ))}
                       </tbody>
@@ -295,14 +299,14 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                     <tr key={q.id}>
                       <td className="border border-black p-1.5 text-center font-bold">{q.number}</td>
                       <td className="border border-black p-1.5">
-                        <div className="font-bold">{q.expectedAnswer || q.correctAnswer}</div>
+                        <div className="font-bold"><MathText text={q.expectedAnswer || q.correctAnswer} /></div>
                         {q.acceptedAnswers && q.acceptedAnswers.length > 0 && (
                           <div className="text-[8.5pt] italic text-slate-600 mt-0.5">
-                            Variasi diterima: {q.acceptedAnswers.join(' / ')}
+                            Variasi diterima: <MathText text={q.acceptedAnswers.join(' / ')} />
                           </div>
                         )}
                       </td>
-                      <td className="border border-black p-1.5 whitespace-pre-line">{q.explanation || '-'}</td>
+                      <td className="border border-black p-1.5 whitespace-pre-line"><MathText text={q.explanation || '-'} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -320,14 +324,14 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
                 {essay.map((q) => (
                   <div key={q.id} className="border border-black p-3 rounded-sm text-[9.5pt] break-inside-avoid">
                     <div className="font-bold mb-1 whitespace-pre-line">
-                      Soal Nomor {q.number}: {q.question}
+                      Soal Nomor {q.number}: <MathText text={q.question} />
                     </div>
                     <div className="mt-1.5 bg-slate-50 p-2 border border-slate-300">
                       <span className="font-bold block text-[9pt] uppercase text-slate-700">
                         Ekspektasi Jawaban Siswa:
                       </span>
                       <div className="whitespace-pre-line leading-relaxed text-justify mt-1">
-                        {q.expectedAnswer}
+                        <MathText text={q.expectedAnswer} />
                       </div>
                     </div>
                   </div>

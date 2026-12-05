@@ -1,4 +1,5 @@
 import React from 'react';
+import { buildMatchingLayout, getMatchingNumberRangeLabel } from '../utils/matchingLayout';
 import { ExamPackage } from '../types/exam';
 import { DocumentToolbar } from './DocumentToolbar';
 import { DocumentKopHeader } from './DocumentKopHeader';
@@ -190,10 +191,10 @@ export const StudentAnswerSheetView: React.FC<StudentAnswerSheetViewProps> = ({ 
               <div className="space-y-1.5 text-[9pt]">
                 {matching.map((q) => (
                   <div key={q.id} className="flex items-center flex-wrap gap-3 border-b border-slate-200 py-1">
-                    <span className="font-bold w-6">{q.number}.</span>
-                    {q.pairs.map((_, idx) => (
+                    <span className="font-bold">Nomor {getMatchingNumberRangeLabel(q)}:</span>
+                    {buildMatchingLayout(q).pairAnswers.map((pair, idx) => (
                       <span key={idx} className="font-mono">
-                        {String.fromCharCode(97 + idx)} &rarr; [ &nbsp;&nbsp;&nbsp; ]
+                        {pair.premiseLabel} &rarr; [ &nbsp;&nbsp;&nbsp; ]
                       </span>
                     ))}
                   </div>

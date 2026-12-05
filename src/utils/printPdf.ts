@@ -99,8 +99,10 @@ export function printElementDirectly(
   frameDoc.close();
 
   // Wait for fonts and images to load in the iframe before printing
-  setTimeout(() => {
+  setTimeout(async () => {
     try {
+      await frameDoc.fonts.ready;
+      await Promise.all(Array.from(frameDoc.images).map((img) => img.decode().catch(() => undefined)));
       printIframe.contentWindow?.focus();
       printIframe.contentWindow?.print();
     } catch (err) {

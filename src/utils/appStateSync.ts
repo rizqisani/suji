@@ -10,8 +10,9 @@ import {
   type AiGatewayConfig,
   loadAiGatewayConfig,
   parseApiResponse,
-  STORAGE_KEY_AI_GATEWAY,
 } from './apiHelper';
+import { initializeGatewayProfiles } from './gatewayProfiles';
+import { clampScanWidth, GRADING_PANEL_WIDTH_KEY, loadScanWidth } from './gradingPanelLayout';
 import type { ExamPackage, SchoolKopConfig, SchoolKopProfile } from '../types/exam';
 
 export interface AppStateSnapshot {
@@ -19,6 +20,7 @@ export interface AppStateSnapshot {
   kopConfig: SchoolKopConfig;
   schoolProfiles: SchoolKopProfile[];
   aiGatewayConfig: AiGatewayConfig | null;
+  gradingScanWidth?: number;
 }
 
 function readLocalAppState(): AppStateSnapshot {
@@ -26,7 +28,8 @@ function readLocalAppState(): AppStateSnapshot {
     exams: loadSavedExams(),
     kopConfig: loadSavedKopConfig(),
     schoolProfiles: loadSavedSchoolProfiles(),
-    aiGatewayConfig: loadAiGatewayConfig(),
+    aiGatewayConfig: null,
+    gradingScanWidth: loadScanWidth(),
   };
 }
 
@@ -40,11 +43,7 @@ function applyAppState(state: AppStateSnapshot): void {
   localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(state.exams));
   localStorage.setItem(STORAGE_KEY_KOP, JSON.stringify(state.kopConfig));
   localStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(state.schoolProfiles));
-  if (state.aiGatewayConfig) {
-    localStorage.setItem(STORAGE_KEY_AI_GATEWAY, JSON.stringify(state.aiGatewayConfig));
-  } else {
-    localStorage.removeItem(STORAGE_KEY_AI_GATEWAY);
-  }
+  localStorage.setItem(GRADING_PANEL_WIDTH_KEY, String(clampScanWidth(state.gradingScanWidth)));
 }
 
 async function requestServerState(method: 'GET' | 'PUT', state?: AppStateSnapshot) {
@@ -57,6 +56,7 @@ async function requestServerState(method: 'GET' | 'PUT', state?: AppStateSnapsho
 }
 
 export async function initializeAppState(): Promise<void> {
+  await initializeGatewayProfiles(loadAiGatewayConfig());
   const localState = readLocalAppState();
   if (import.meta.env.MODE === 'desktop' && hasCompleteLocalSnapshot()) {
     // localStorage changes synchronously, preserving writes that have not reached SQLite yet.

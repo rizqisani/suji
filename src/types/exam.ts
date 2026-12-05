@@ -95,7 +95,10 @@ export interface ComplexMultipleChoiceItem {
   materialScope?: string;
   indicator?: string;
   score?: number;
+  multiSelectScoring?: MultiSelectScoring;
 }
+
+export type MultiSelectScoring = 'per_correct_capped' | 'exact_match';
 
 export interface MatchingPair {
   premise: string; // Kolom Kiri
@@ -113,6 +116,7 @@ export interface MatchingQuestion {
   materialScope?: string;
   indicator?: string;
   score?: number;
+  numbering?: 'per_pair' | 'group';
 }
 
 export interface ShortAnswerQuestion {

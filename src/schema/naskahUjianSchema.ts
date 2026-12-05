@@ -70,6 +70,8 @@ export interface SoalPG {
 }
 
 export interface SoalPGKompleks {
+  multiSelectScoring?: import('../types/exam').MultiSelectScoring;
+  score?: number;
   id?: string;
   nomor?: number;
   varian?: 'multi_select' | 'benar_salah' | 'true_false' | 'binary_table';
@@ -88,6 +90,12 @@ export interface SoalPGKompleks {
 }
 
 export interface SoalMenjodohkan {
+  numbering?: 'per_pair' | 'group';
+  pairs?: import('../types/exam').MatchingPair[];
+  distractors?: string[];
+  premiseLabels?: string[];
+  choiceLabels?: string[];
+  rangeLabel?: string;
   id?: string;
   nomor?: number;
   teks: string;

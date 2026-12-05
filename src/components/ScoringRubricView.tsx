@@ -1,4 +1,7 @@
+import { getMatchingSlotCount, matchingMaxScore } from '../utils/matchingLayout';
+import { MathText } from './MathText';
 import React from 'react';
+import { cmcMaxScore, cmcScoringGuidance } from '../utils/multiSelectScoring';
 import { ExamPackage } from '../types/exam';
 import { DocumentToolbar } from './DocumentToolbar';
 import { DocumentKopHeader } from './DocumentKopHeader';
@@ -20,8 +23,8 @@ export const ScoringRubricView: React.FC<ScoringRubricViewProps> = ({ exam }) =>
 
   // Calculate total scores accurately using ?? so 0 is respected
   const mcScores = multipleChoice.map((q) => q.score ?? 2);
-  const cmcScores = complexMultipleChoice.map((q) => q.score ?? 3);
-  const matchingScores = matching.map((q) => q.score ?? 4);
+  const cmcScores = complexMultipleChoice.map(cmcMaxScore);
+  const matchingScores = matching.map(matchingMaxScore);
   const saScores = shortAnswer.map((q) => q.score ?? 2);
   const essayScores = essay.map((q) => q.score ?? 10);
 
@@ -63,8 +66,8 @@ export const ScoringRubricView: React.FC<ScoringRubricViewProps> = ({ exam }) =>
   if (matching.length > 0) {
     activeRows.push({
       label: 'Menjodohkan',
-      count: matching.length,
-      perItem: formatScoreRange(matchingScores, 4),
+      count: matching.reduce((sum, q) => sum + getMatchingSlotCount(q), 0),
+      perItem: formatScoreRange(matching.map((q) => matchingMaxScore(q) / getMatchingSlotCount(q)), 4),
       total: matchingTotalScore,
       weight: scoringGuidelines.matchingWeight ?? 0,
     });
@@ -160,16 +163,16 @@ export const ScoringRubricView: React.FC<ScoringRubricViewProps> = ({ exam }) =>
               II. Rumus Formula Perhitungan Nilai Akhir (Skala 0 - 100):
             </h3>
             <div className="text-center py-2 px-3 text-[10.5pt] font-mono font-bold bg-white border border-slate-300 rounded-sm whitespace-pre-line">
-              {scoringGuidelines.formula?.trim() ||
-                `Nilai Akhir (NA) = ( Total Skor Perolehan Siswa / ${grandTotalScore} ) × 100`}
+              <MathText text={scoringGuidelines.formula?.trim() ||
+                `Nilai Akhir (NA) = ( Total Skor Perolehan Siswa / ${grandTotalScore} ) × 100`} />
             </div>
-            {scoringGuidelines.complexMcPartialCredit?.trim() && (
+            {cmcScoringGuidance(complexMultipleChoice, scoringGuidelines.complexMcPartialCredit).trim() && (
               <div className="mt-2 p-2 bg-white border border-slate-300 rounded-sm text-[9pt]">
                 <span className="font-bold block text-slate-800 mb-0.5">
                   Ketentuan Penskoran Pilihan Ganda Kompleks:
                 </span>
                 <div className="whitespace-pre-line text-slate-700">
-                  {scoringGuidelines.complexMcPartialCredit}
+                    <MathText text={cmcScoringGuidance(complexMultipleChoice, scoringGuidelines.complexMcPartialCredit)} />
                 </div>
               </div>
             )}
@@ -188,10 +191,10 @@ export const ScoringRubricView: React.FC<ScoringRubricViewProps> = ({ exam }) =>
                 {essay.map((q) => (
                   <div key={q.id} className="border border-black p-3 rounded-sm break-inside-avoid text-[9.5pt]">
                     <div className="font-bold mb-1 whitespace-pre-line">
-                      Butir Soal No. {q.number}: {q.question}
+                      Butir Soal No. {q.number}: <MathText text={q.question} />
                     </div>
                     <div className="text-[9pt] text-slate-700 italic mb-2 whitespace-pre-line">
-                      Kunci Target: {q.expectedAnswer}
+                      Kunci Target: <MathText text={q.expectedAnswer} />
                     </div>
 
                     <table className="w-full border-collapse border border-black mt-2">
@@ -204,7 +207,7 @@ export const ScoringRubricView: React.FC<ScoringRubricViewProps> = ({ exam }) =>
                       <tbody>
                         {q.scoringRubric.map((r, i) => (
                           <tr key={i}>
-                            <td className="border border-black p-1 pl-2 whitespace-pre-line">{r.criteria}</td>
+                            <td className="border border-black p-1 pl-2 whitespace-pre-line"><MathText text={r.criteria} /></td>
                             <td className="border border-black p-1 text-center font-bold">{r.points}</td>
                           </tr>
                         ))}

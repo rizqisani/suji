@@ -1,3 +1,5 @@
+import { GENERATOR_FORMAT_OPTIONS as FORMAT_OPTIONS, type GeneratorFormatId as FormatOptionKey } from '../utils/choiceFormats';
+import { MathInput } from './MathInput';
 import React, { useState } from 'react';
 import {
   QuestionType,
@@ -8,6 +10,7 @@ import {
 import { STATEMENT_LABEL_PRESETS } from '../utils/questionHelpers';
 import { PlusCircle, Sparkles, X, AlertCircle, PenTool, Plus, Trash2 } from 'lucide-react';
 import { fetchWithAiGateway, parseApiResponse } from '../utils/apiHelper';
+import { multiSelectKeyProblem } from '../utils/multiSelectScoring';
 
 interface SingleQuestionModalProps {
   isOpen: boolean;
@@ -18,41 +21,6 @@ interface SingleQuestionModalProps {
   optionsCount: number;
   onQuestionAdded: (type: QuestionType, questionObj: any) => void;
 }
-
-type FormatOptionKey =
-  | 'pg_standard'
-  | 'pg_true_false'
-  | 'pg_association'
-  | 'pg_cause_effect'
-  | 'pgk_multi_select'
-  | 'pgk_benar_salah'
-  | 'pgk_true_false'
-  | 'pgk_ya_tidak'
-  | 'pgk_setuju_tidak'
-  | 'matching'
-  | 'shortAnswer'
-  | 'essay';
-
-const FORMAT_OPTIONS: {
-  id: FormatOptionKey;
-  type: QuestionType;
-  subVariant: string;
-  label: string;
-  hint: string;
-}[] = [
-  { id: 'pg_standard', type: 'multipleChoice', subVariant: 'standard', label: 'Pilihan Ganda Biasa (1 Jawaban)', hint: '4 atau 5 opsi A–D/E' },
-  { id: 'pg_true_false', type: 'multipleChoice', subVariant: 'true_false', label: 'Pilihan Ganda True / False (T/F Tunggal)', hint: '2 opsi True/False atau Benar/Salah' },
-  { id: 'pg_association', type: 'multipleChoice', subVariant: 'association', label: 'PG Asosiasi (Pernyataan 1, 2, 3, 4)', hint: 'Kombinasi nomor dalam opsi A–E' },
-  { id: 'pg_cause_effect', type: 'multipleChoice', subVariant: 'cause_effect', label: 'PG Hubungan Sebab–Akibat (Pernyataan–Alasan)', hint: 'Analisis pernyataan dan alasan' },
-  { id: 'pgk_multi_select', type: 'complexMultipleChoice', subVariant: 'multi_select', label: 'PG Kompleks: Multi-Pilih Centang (>1 Kunci)', hint: 'Pilih lebih dari satu opsi benar' },
-  { id: 'pgk_benar_salah', type: 'complexMultipleChoice', subVariant: 'benar_salah', label: 'PG Kompleks: Tabel Benar / Salah (B / S)', hint: 'Tabel ceklist tiap pernyataan' },
-  { id: 'pgk_true_false', type: 'complexMultipleChoice', subVariant: 'true_false', label: 'PG Kompleks: Tabel True / False (T / F)', hint: 'Tabel ceklist kolom True / False' },
-  { id: 'pgk_ya_tidak', type: 'complexMultipleChoice', subVariant: 'ya_tidak', label: 'PG Kompleks: Tabel Ya / Tidak (Y / T)', hint: 'Tabel ceklist kolom Ya / Tidak' },
-  { id: 'pgk_setuju_tidak', type: 'complexMultipleChoice', subVariant: 'setuju_tidak', label: 'PG Kompleks: Tabel Setuju / Tidak Setuju', hint: 'Tabel evaluasi sikap/opini' },
-  { id: 'matching', type: 'matching', subVariant: 'matching', label: 'Menjodohkan (Matching)', hint: 'Pasangan kolom kiri, kanan & pengecoh' },
-  { id: 'shortAnswer', type: 'shortAnswer', subVariant: 'shortAnswer', label: 'Isian Singkat', hint: 'Jawaban kata kunci / angka pasti' },
-  { id: 'essay', type: 'essay', subVariant: 'essay', label: 'Uraian / Essay', hint: 'Soal uraian + rubrik penskoran' },
-];
 
 export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
   isOpen,
@@ -160,6 +128,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
       const q = result.data;
       q.id = `q-single-${Date.now()}`;
       q.number = nextNumber;
+      if (activeSpec.type === 'matching') q.numbering = 'per_pair';
 
       onQuestionAdded(activeSpec.type, q);
       onClose();
@@ -222,6 +191,8 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
           setErrorMessage('Minimal harus ada 3 opsi terisi dan 1 kunci jawaban tercentang.');
           return;
         }
+        const problem = multiSelectKeyProblem(cleanedOpts, manualMultiKeys);
+        if (problem) { setErrorMessage(problem); return; }
         onQuestionAdded('complexMultipleChoice', {
           id,
           number: nextNumber,
@@ -230,10 +201,11 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
           question: manualQuestion.trim(),
           options: cleanedOpts,
           correctAnswer: manualMultiKeys,
+          multiSelectScoring: 'per_correct_capped',
           explanation: manualExplanation.trim(),
           cognitiveLevel,
           indicator: manualIndicator.trim(),
-          score: 2,
+          score: manualMultiKeys.length,
         });
       } else {
         const cleanedStmts = manualStatements.filter((s) => s.statement.trim().length > 0);
@@ -274,6 +246,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
         return;
       }
       onQuestionAdded('matching', {
+        numbering: 'per_pair',
         id,
         number: nextNumber,
         instruction: manualQuestion.trim() || 'Pasangkanlah pernyataan di sebelah kiri dengan pilihan yang tepat di sebelah kanan!',
@@ -473,7 +446,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Stimulus / Wacana (Opsional)</label>
-                <textarea
+                <MathInput
                   rows={2}
                   value={manualStimulus}
                   onChange={(e) => setManualStimulus(e.target.value)}
@@ -486,7 +459,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   {activeSpec.type === 'matching' ? 'Instruksi Menjodohkan' : 'Rumusan Pertanyaan / Soal'} *
                 </label>
-                <textarea
+                <MathInput
                   rows={3}
                   value={manualQuestion}
                   onChange={(e) => setManualQuestion(e.target.value)}
@@ -547,8 +520,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
                           className="w-4 h-4 accent-emerald-600"
                         />
                         <span className="font-bold text-xs w-5">{opt.key}.</span>
-                        <input
-                          type="text"
+                        <MathInput singleLine
                           value={opt.text}
                           onChange={(e) =>
                             setManualOptions((prev) =>
@@ -599,8 +571,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
                   </div>
                   {manualStatements.map((st, idx) => (
                     <div key={idx} className="flex items-center space-x-2">
-                      <input
-                        type="text"
+                      <MathInput singleLine
                         value={st.statement}
                         onChange={(e) =>
                           setManualStatements((prev) =>
@@ -646,8 +617,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
                   </div>
                   {manualPairs.map((pair, idx) => (
                     <div key={idx} className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
+                      <MathInput singleLine
                         value={pair.premise}
                         onChange={(e) =>
                           setManualPairs((prev) =>
@@ -657,8 +627,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
                         placeholder={`Premis ${idx + 1}`}
                         className="text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
                       />
-                      <input
-                        type="text"
+                      <MathInput singleLine
                         value={pair.match}
                         onChange={(e) =>
                           setManualPairs((prev) =>
@@ -670,8 +639,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
                       />
                     </div>
                   ))}
-                  <input
-                    type="text"
+                  <MathInput singleLine
                     value={manualDistractor}
                     onChange={(e) => setManualDistractor(e.target.value)}
                     placeholder="Pengecoh tambahan di kolom kanan (opsional)"
@@ -684,8 +652,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
               {activeSpec.type === 'shortAnswer' && (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Kunci Jawaban Singkat *</label>
-                  <input
-                    type="text"
+                  <MathInput singleLine
                     value={manualShortAnswer}
                     onChange={(e) => setManualShortAnswer(e.target.value)}
                     placeholder="Contoh: Fotosintesis"
@@ -698,7 +665,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
               {activeSpec.type === 'essay' && (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Kunci / Ekspektasi Jawaban Uraian</label>
-                  <textarea
+                  <MathInput
                     rows={2}
                     value={manualEssayAnswer}
                     onChange={(e) => setManualEssayAnswer(e.target.value)}
@@ -711,8 +678,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Indikator Kisi-Kisi (Opsional)</label>
-                  <input
-                    type="text"
+                  <MathInput singleLine
                     value={manualIndicator}
                     onChange={(e) => setManualIndicator(e.target.value)}
                     placeholder="Disajikan teks/data, peserta didik dapat..."
@@ -721,8 +687,7 @@ export const SingleQuestionModal: React.FC<SingleQuestionModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Pembahasan Singkat (Opsional)</label>
-                  <input
-                    type="text"
+                  <MathInput singleLine
                     value={manualExplanation}
                     onChange={(e) => setManualExplanation(e.target.value)}
                     placeholder="Penjelasan kunci jawaban..."

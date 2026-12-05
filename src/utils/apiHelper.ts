@@ -1,4 +1,5 @@
 import { notifyAppStateChanged } from './appStateEvents';
+import { readableApiError } from './apiErrors.ts';
 
 /**
  * Safe API response parser to prevent "Unexpected token '<', <!doctype... is not valid JSON"
@@ -12,23 +13,13 @@ export async function parseApiResponse<T = any>(response: Response): Promise<T> 
   } catch (_e) {
     // If not JSON, handle HTTP status codes gracefully
     if (!response.ok) {
-      if (response.status === 504 || response.status === 502) {
-        throw new Error(
-          'Permintaan ke AI membutuhkan waktu terlalu lama (Gateway Timeout). Coba kurangi jumlah butir soal agar proses lebih cepat, lalu coba lagi.'
-        );
-      }
-      if (response.status === 503) {
-        throw new Error(
-          'Layanan AI sedang mengalami lonjakan antrean sementara (503 Service Unavailable). Silakan klik "Buat Naskah" lagi dalam beberapa saat.'
-        );
-      }
-      throw new Error(`Server mengembalikan error (${response.status}). Silakan coba beberapa saat lagi.`);
+      throw new Error(readableApiError('', response.status));
     }
     throw new Error('Respon dari server tidak valid (bukan JSON). Silakan coba lagi.');
   }
 
   if (!response.ok || (json && json.success === false)) {
-    throw new Error(json?.error || `Gagal memproses permintaan (Status: ${response.status}).`);
+    throw new Error(readableApiError(json?.error, response.status));
   }
 
   return json;
@@ -37,7 +28,16 @@ export interface AiGatewayConfig {
   baseUrl: string;
   model: string;
   apiKey: string;
+  visionModel?: string;
+  profileId?: string;
+  name?: string;
 }
+
+export const DEFAULT_AI_GATEWAY = {
+  baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  model: 'gemini-4-hydrogen',
+  visionModel: 'gemini-4-hydrogen',
+} as const;
 
 export const STORAGE_KEY_AI_GATEWAY = 'si_ujian_ai_gateway_v1';
 
@@ -53,9 +53,9 @@ export function loadAiGatewayConfig(): AiGatewayConfig | null {
     ) {
       throw new Error('Konfigurasi gateway AI tersimpan tidak valid.');
     }
-    return { baseUrl: config.baseUrl, model: config.model, apiKey: config.apiKey };
+    return { baseUrl: config.baseUrl, model: config.model, apiKey: config.profileId ? '' : config.apiKey, ...(typeof config.profileId === 'string' ? { profileId: config.profileId, name: config.name } : {}), ...(typeof config.visionModel === 'string' && config.visionModel.trim() ? { visionModel: config.visionModel.trim() } : {}) };
   } catch (error) {
-    console.error('Gagal memuat konfigurasi gateway AI', error);
+    console.error('Gagal memuat konfigurasi gateway AI');
     return null;
   }
 }
@@ -63,7 +63,8 @@ export function loadAiGatewayConfig(): AiGatewayConfig | null {
 export function saveAiGatewayConfig(config: AiGatewayConfig | null): void {
   try {
     if (config) {
-      localStorage.setItem(STORAGE_KEY_AI_GATEWAY, JSON.stringify(config));
+      if (config.apiKey) throw new Error('API key harus disimpan melalui profil terenkripsi.');
+      localStorage.setItem(STORAGE_KEY_AI_GATEWAY, JSON.stringify({ ...config, apiKey: '' }));
     } else {
       localStorage.removeItem(STORAGE_KEY_AI_GATEWAY);
     }
@@ -77,10 +78,15 @@ export function saveAiGatewayConfig(config: AiGatewayConfig | null): void {
 export function fetchWithAiGateway(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   const config = loadAiGatewayConfig();
-  if (config) {
+  if (config?.profileId) {
+    headers.set('x-ai-gateway-profile', config.profileId);
+    headers.delete('x-ai-gateway-config');
+  } else if (config) {
+    headers.delete('x-ai-gateway-profile');
     headers.set('x-ai-gateway-config', JSON.stringify(config));
   } else {
     headers.delete('x-ai-gateway-config');
+    headers.delete('x-ai-gateway-profile');
   }
   return fetch(input, { ...init, headers });
 }

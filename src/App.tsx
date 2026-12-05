@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { getMatchingNumbering, getNextExamQuestionNumber, renumberExamQuestions } from './utils/matchingLayout';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
   ExamPackage,
   SchoolKopConfig,
@@ -40,6 +41,7 @@ import {
 } from 'lucide-react';
 
 const isDesktopApp = import.meta.env.MODE === 'desktop';
+const GradingWorkspace = lazy(() => import('./components/GradingWorkspace'));
 
 export default function App() {
   const [authStatus, setAuthStatus] = useState<'loading' | 'login' | 'ready'>('loading');
@@ -52,6 +54,15 @@ export default function App() {
     loadAiGatewayConfig()
   );
   const [activeTab, setActiveTab] = useState<ViewTab>('naskah');
+  const [workspace, setWorkspace] = useState<'documents' | 'grading'>('documents');
+  const [gradingDirty, setGradingDirty] = useState(false);
+
+  const openDocumentAction = (action: () => void) => {
+    if (workspace === 'grading' && gradingDirty && !window.confirm('Ada unggahan, proses, atau tinjauan yang belum disimpan. Tutup pemeriksaan dan lanjutkan?')) return;
+    setGradingDirty(false);
+    setWorkspace('documents');
+    action();
+  };
 
   // Modals
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
@@ -250,7 +261,7 @@ export default function App() {
       );
     } else if (type === 'matching') {
       updated.matching = currentExam.matching.map((q) =>
-        q.id === revisedItem.id ? { ...q, ...revisedItem, id: q.id, number: q.number } : q
+        q.id === revisedItem.id ? { ...q, ...revisedItem, numbering: getMatchingNumbering(q), id: q.id, number: q.number } : q
       );
     } else if (type === 'shortAnswer') {
       updated.shortAnswer = currentExam.shortAnswer.map((q) =>
@@ -261,7 +272,7 @@ export default function App() {
         q.id === revisedItem.id ? { ...q, ...revisedItem, id: q.id, number: q.number } : q
       );
     }
-    handleUpdateExam(updated);
+    handleUpdateExam(type === 'matching' ? renumberExamQuestions(updated) : updated);
     showToast(`Soal No. ${revisedItem.number} berhasil diperbarui dari hasil audit AI.`);
   };
 
@@ -279,6 +290,7 @@ export default function App() {
     } else if (type === 'essay') {
       updated.essay = [...updated.essay, qObj];
     }
+    updated = renumberExamQuestions(updated);
     setCurrentExam(updated);
     saveExamToBank(updated);
     setExams(loadSavedExams());
@@ -354,6 +366,7 @@ export default function App() {
       .sort(() => 0.5 - Math.random())
       .map((q) => ({
         ...q,
+        numbering: getMatchingNumbering(q),
         number: seqNumber++,
         pairs: [...q.pairs].sort(() => 0.5 - Math.random()),
       }));
@@ -382,19 +395,15 @@ export default function App() {
       essay: shuffledEssay,
     };
 
-    setCurrentExam(paketB);
-    saveExamToBank(paketB);
+    const numberedPaketB = renumberExamQuestions(paketB, 1);
+    setCurrentExam(numberedPaketB);
+    saveExamToBank(numberedPaketB);
     setExams(loadSavedExams());
     showToast('Naskah Paket B berhasil dibuat (soal, opsi PGK & pasangan telah diacak).');
   };
 
   // Next question number
-  const totalExistingQuestions =
-    currentExam.multipleChoice.length +
-    currentExam.complexMultipleChoice.length +
-    currentExam.matching.length +
-    currentExam.shortAnswer.length +
-    currentExam.essay.length;
+  const totalExistingQuestions = getNextExamQuestionNumber(currentExam) - 1;
 
   if (authStatus === 'loading') {
     return <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">Menghubungkan ke server…</div>;
@@ -419,16 +428,18 @@ export default function App() {
         <Sidebar
           exam={currentExam}
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => openDocumentAction(() => setActiveTab(tab))}
+          isGradingActive={workspace === 'grading'}
+          onOpenGrading={() => setWorkspace('grading')}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapse={handleToggleSidebar}
-          onOpenGenerator={() => setIsGeneratorOpen(true)}
-          onOpenTextToExam={() => setIsTextToExamOpen(true)}
-          onOpenKopModal={() => setIsKopModalOpen(true)}
-          onOpenBank={() => setIsBankDrawerOpen(true)}
-          onShuffleExam={handleShuffleToPaketB}
-          onOpenSingleQuestionModal={() => setIsSingleQuestionModalOpen(true)}
-          onOpenValidateModal={() => setIsValidateModalOpen(true)}
+          onOpenGenerator={() => openDocumentAction(() => setIsGeneratorOpen(true))}
+          onOpenTextToExam={() => openDocumentAction(() => setIsTextToExamOpen(true))}
+          onOpenKopModal={() => openDocumentAction(() => setIsKopModalOpen(true))}
+          onOpenBank={() => openDocumentAction(() => setIsBankDrawerOpen(true))}
+          onShuffleExam={() => openDocumentAction(handleShuffleToPaketB)}
+          onOpenSingleQuestionModal={() => openDocumentAction(() => setIsSingleQuestionModalOpen(true))}
+          onOpenValidateModal={() => openDocumentAction(() => setIsValidateModalOpen(true))}
           savedCount={exams.length}
           isMobileOpen={isMobileSidebarOpen}
           onMobileClose={() => setIsMobileSidebarOpen(false)}
@@ -438,19 +449,21 @@ export default function App() {
       <div className="flex-1 flex min-w-0 flex-col overflow-hidden">
         <Navbar
           exam={currentExam}
-          onOpenGenerator={() => setIsGeneratorOpen(true)}
-          onOpenTextToExam={() => setIsTextToExamOpen(true)}
-          onOpenKopModal={() => setIsKopModalOpen(true)}
-          onOpenBank={() => setIsBankDrawerOpen(true)}
-          onOpenPrintModal={() => setIsPrintModalOpen(true)}
+          onOpenGenerator={() => openDocumentAction(() => setIsGeneratorOpen(true))}
+          onOpenTextToExam={() => openDocumentAction(() => setIsTextToExamOpen(true))}
+          onOpenKopModal={() => openDocumentAction(() => setIsKopModalOpen(true))}
+          onOpenBank={() => openDocumentAction(() => setIsBankDrawerOpen(true))}
+          onOpenPrintModal={() => openDocumentAction(() => setIsPrintModalOpen(true))}
           onOpenAiSettings={() => setIsAiGatewaySettingsOpen(true)}
           onCheckForUpdates={
             isDesktopApp && window.electronAPI
-              ? () => window.electronAPI!.checkForUpdates()
+              ? async () => {
+                  await window.electronAPI!.checkForUpdates();
+                }
               : undefined
           }
           aiGatewayConfigured={Boolean(aiGatewayConfig)}
-          onLogout={handleLogout}
+          onLogout={() => openDocumentAction(() => { void handleLogout(); })}
           showLogout={!isDesktopApp}
           savedCount={exams.length}
           onToggleSidebar={handleToggleSidebar}
@@ -460,7 +473,9 @@ export default function App() {
         {/* Only the workspace scrolls; navigation and top actions remain visible. */}
         <div className="flex-1 min-h-0 overflow-y-auto">
           {/* Main Content Area */}
-          <main className="flex-1 max-w-7xl mx-auto w-full p-3 sm:p-6 space-y-4">
+          <main className="flex-1 max-w-7xl mx-auto w-full p-2 sm:p-4 space-y-3">
+            {workspace === 'grading' && <Suspense fallback={<div className="p-8 text-center text-slate-500">Memuat pemeriksaan jawaban…</div>}><GradingWorkspace key={currentExam.id} exam={currentExam} onDirtyChange={setGradingDirty} /></Suspense>}
+            {workspace === 'documents' && <>
             {/* Dynamic Document View based on Active Tab */}
             {activeTab === 'naskah' && (
               <ExamDocumentView
@@ -505,10 +520,11 @@ export default function App() {
                 exam={currentExam}
               />
             )}
+            </>}
           </main>
 
           {/* Footer */}
-          <footer className="no-print bg-white border-t border-slate-200 py-4 px-6 text-center text-xs text-slate-500">
+          <footer className="no-print bg-white border-t border-slate-200 py-2 px-4 text-center text-xs text-slate-500">
             <p className="font-semibold text-slate-700">
               SI-UJIAN &copy; 2024 - Generator Naskah Ujian Sekolah Otomatis Siap Cetak
             </p>

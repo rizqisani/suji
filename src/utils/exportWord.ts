@@ -1,6 +1,9 @@
 import type { ExamPackage } from '../types/exam.ts';
 import { type NaskahUjianData, type KopBaris, type BagianSoal, JENIS_UJIAN_TITLES } from '../schema/naskahUjianSchema.ts';
 import { computeMcInstruction, computeCmcInstruction, resolveStatementLabels } from './questionHelpers.ts';
+import { containsMathText } from './mathText.ts';
+import { cmcMaxScore } from './multiSelectScoring.ts';
+import { buildMatchingLayout, getMatchingNumbering } from './matchingLayout.ts';
 
 export interface ExportDocumentOptions {
   columnsMode?: '1' | '2';
@@ -109,6 +112,8 @@ export function examPackageToNaskahUjianData(
             : undefined,
           wacana: q.stimulus ? [q.stimulus] : undefined,
           teks: q.question,
+          multiSelectScoring: q.multiSelectScoring || (q.options?.length && !hasStatements ? 'per_correct_capped' : undefined),
+          score: cmcMaxScore(q),
           pernyataan: hasStatements
             ? q.statements!.map((s) => ({
                 teks: s.statement,
@@ -134,14 +139,20 @@ export function examPackageToNaskahUjianData(
       instruksi: 'Jodohkanlah pernyataan di kolom sebelah kiri dengan jawaban yang tepat di kolom sebelah kanan!',
       aktif: true,
       soal: matching.map((q) => {
-        const distractors = q.distractors || [];
-        const rightItems = [...q.pairs.map((p) => p.match), ...distractors];
+        const layout = buildMatchingLayout(q);
         return {
           id: q.id,
           nomor: q.number,
           teks: q.instruction || 'Pasangkan premis di sebelah kiri dengan pilihan yang tepat di sebelah kanan:',
           premis: q.pairs.map((p) => p.premise),
-          pilihan: rightItems,
+          pilihan: layout.choices.map((choice) => choice.text),
+          pairs: q.pairs,
+          distractors: q.distractors || [],
+          numbering: getMatchingNumbering(q),
+          premiseLabels: layout.pairAnswers.map((pair) => pair.premiseLabel),
+          choiceLabels: layout.choices.map((choice) => choice.letter),
+          rangeLabel: layout.rangeLabel,
+          kunci: Object.fromEntries(layout.pairAnswers.map((pair) => [pair.premiseLabel, pair.letter])),
           pembahasan: q.explanation,
         };
       }),
@@ -375,6 +386,9 @@ export async function exportExamToPdf(
   }
 
   // 3. Fallback: Off-DOM vector PDF generation via jsPDF
+  if (containsMathText(exam)) {
+    throw new Error('PDF dengan rumus tidak dapat dibuat dari pratinjau saat ini. Buka tab dokumen yang akan dicetak, lalu coba lagi atau gunakan "Buka Jendela Cetak" → "Simpan sebagai PDF" agar notasi matematika tetap utuh.');
+  }
   const { generateClientPdfBlob } = await import('../renderer/clientPdf');
   const pdfBlob = await generateClientPdfBlob(exam, docType, options);
   triggerDownload(pdfBlob, filename);

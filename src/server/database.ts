@@ -4,6 +4,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { Pool } from 'pg';
+import type { GradingRecord, GradingSummary } from '../types/grading.ts';
+import { gradingSummary } from '../utils/grading.ts';
+import type { GatewayVault } from '../types/aiGateway.ts';
 
 const require = createRequire(import.meta.url);
 type LocalDatabase = InstanceType<typeof Database>;
@@ -83,6 +86,7 @@ function protectState(state: Record<string, any>): Record<string, any> {
     protectedState.aiGatewayConfig = {
       baseUrl: gateway.baseUrl,
       model: gateway.model,
+      ...(gateway.visionModel ? { visionModel: gateway.visionModel } : {}),
       encryptedApiKey: encryptSecret(gateway.apiKey),
     };
   }
@@ -96,6 +100,7 @@ function revealState(state: Record<string, any>): Record<string, any> {
     revealedState.aiGatewayConfig = {
       baseUrl: revealedState.aiGatewayConfig.baseUrl,
       model: revealedState.aiGatewayConfig.model,
+      ...(revealedState.aiGatewayConfig.visionModel ? { visionModel: revealedState.aiGatewayConfig.visionModel } : {}),
       apiKey: decryptSecret(encrypted),
     };
   }
@@ -104,6 +109,7 @@ function revealState(state: Record<string, any>): Record<string, any> {
 
 export async function initializeDatabase(): Promise<void> {
   if (isLocalMode()) {
+    getLocalDatabase().exec(`CREATE TABLE IF NOT EXISTS ai_gateway_vault (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, data TEXT NOT NULL)`);
     getLocalDatabase().exec(`
       CREATE TABLE IF NOT EXISTS app_state (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -111,9 +117,14 @@ export async function initializeDatabase(): Promise<void> {
         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    getLocalDatabase().exec(`CREATE TABLE IF NOT EXISTS grading_records (
+      id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, data TEXT NOT NULL, summary TEXT NOT NULL,
+      version INTEGER NOT NULL, updated_at TEXT NOT NULL
+    ); CREATE INDEX IF NOT EXISTS grading_exam_idx ON grading_records(exam_id, updated_at);`);
     return;
   }
 
+  await getPool().query(`CREATE TABLE IF NOT EXISTS ai_gateway_vault (id SMALLINT PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, data JSONB NOT NULL)`);
   await getPool().query(`
     CREATE TABLE IF NOT EXISTS app_state (
       id SMALLINT PRIMARY KEY CHECK (id = 1),
@@ -121,6 +132,54 @@ export async function initializeDatabase(): Promise<void> {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await getPool().query(`CREATE TABLE IF NOT EXISTS grading_records (
+    id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, data JSONB NOT NULL, summary JSONB NOT NULL,
+    version INTEGER NOT NULL, updated_at TIMESTAMPTZ NOT NULL
+  ); CREATE INDEX IF NOT EXISTS grading_exam_idx ON grading_records(exam_id, updated_at);`);
+}
+
+export async function listGradingRecords(examId: string, offset = 0): Promise<{ records: GradingSummary[]; hasMore: boolean }> {
+  if (isLocalMode()) {
+    const rows = getLocalDatabase().prepare('SELECT summary FROM grading_records WHERE exam_id = ? ORDER BY updated_at DESC, id DESC LIMIT 101 OFFSET ?').all(examId, offset) as { summary: string }[];
+    return { records: rows.slice(0, 100).map((row) => JSON.parse(row.summary)), hasMore: rows.length > 100 };
+  }
+  const result = await getPool().query<{ summary: GradingSummary }>('SELECT summary FROM grading_records WHERE exam_id = $1 ORDER BY updated_at DESC, id DESC LIMIT 101 OFFSET $2', [examId, offset]);
+  return { records: result.rows.slice(0, 100).map((row) => row.summary), hasMore: result.rows.length > 100 };
+}
+
+export async function loadGradingRecord(id: string): Promise<GradingRecord | null> {
+  if (isLocalMode()) {
+    const row = getLocalDatabase().prepare('SELECT data FROM grading_records WHERE id = ?').get(id) as { data: string } | undefined;
+    return row ? JSON.parse(row.data) : null;
+  }
+  const result = await getPool().query<{ data: GradingRecord }>('SELECT data FROM grading_records WHERE id = $1', [id]);
+  return result.rows[0]?.data || null;
+}
+
+/** Return false on a stale edit rather than overwriting another review. */
+export async function saveGradingRecord(record: GradingRecord, expectedVersion?: number): Promise<boolean> {
+  const data = JSON.stringify(record);
+  const summary = JSON.stringify(gradingSummary(record));
+  if (isLocalMode()) {
+    if (expectedVersion !== undefined) {
+      return getLocalDatabase().prepare('UPDATE grading_records SET data = ?, summary = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?')
+        .run(data, summary, record.version, record.updatedAt, record.id, expectedVersion).changes === 1;
+    }
+    return getLocalDatabase().prepare('INSERT OR IGNORE INTO grading_records (id, exam_id, data, summary, version, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(record.id, record.examId, data, summary, record.version, record.updatedAt).changes === 1;
+  }
+  if (expectedVersion !== undefined) {
+    const result = await getPool().query('UPDATE grading_records SET data = $1::jsonb, summary = $2::jsonb, version = $3, updated_at = $4 WHERE id = $5 AND version = $6', [data, summary, record.version, record.updatedAt, record.id, expectedVersion]);
+    return result.rowCount === 1;
+  }
+  const result = await getPool().query('INSERT INTO grading_records (id, exam_id, data, summary, version, updated_at) VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6) ON CONFLICT DO NOTHING', [record.id, record.examId, data, summary, record.version, record.updatedAt]);
+  return result.rowCount === 1;
+}
+
+export async function deleteGradingRecord(id: string, version: number): Promise<boolean> {
+  if (isLocalMode()) return getLocalDatabase().prepare('DELETE FROM grading_records WHERE id = ? AND version = ?').run(id, version).changes === 1;
+  const result = await getPool().query('DELETE FROM grading_records WHERE id = $1 AND version = $2', [id, version]);
+  return result.rowCount === 1;
 }
 
 export async function loadAppState(): Promise<Record<string, any> | null> {
@@ -157,4 +216,27 @@ export async function saveAppState(state: Record<string, any>): Promise<void> {
 export function closeDatabase(): void {
   sqlite?.close();
   sqlite = undefined;
+}
+
+export async function loadGatewayVault(): Promise<GatewayVault> {
+  const row = isLocalMode()
+    ? getLocalDatabase().prepare('SELECT data FROM ai_gateway_vault WHERE id = 1').get() as { data: string } | undefined
+    : (await getPool().query('SELECT data FROM ai_gateway_vault WHERE id = 1')).rows[0];
+  if (!row) return { version: 0, activeId: null, profiles: [] };
+  const data = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+  return { ...data, profiles: data.profiles.map(({ encryptedApiKey, ...profile }: any) => ({ ...profile, apiKey: decryptSecret(encryptedApiKey) })) };
+}
+
+export async function saveGatewayVault(vault: GatewayVault, expectedVersion: number): Promise<boolean> {
+  const data = JSON.stringify({ ...vault, profiles: vault.profiles.map(({ apiKey, ...profile }) => ({ ...profile, encryptedApiKey: encryptSecret(apiKey) })) });
+  if (isLocalMode()) {
+    const result = expectedVersion === 0
+      ? getLocalDatabase().prepare('INSERT INTO ai_gateway_vault (id, version, data) VALUES (1, ?, ?) ON CONFLICT(id) DO NOTHING').run(vault.version, data)
+      : getLocalDatabase().prepare('UPDATE ai_gateway_vault SET version = ?, data = ? WHERE id = 1 AND version = ?').run(vault.version, data, expectedVersion);
+    return result.changes === 1;
+  }
+  const result = expectedVersion === 0
+    ? await getPool().query('INSERT INTO ai_gateway_vault (id, version, data) VALUES (1, $1, $2::jsonb) ON CONFLICT(id) DO NOTHING', [vault.version, data])
+    : await getPool().query('UPDATE ai_gateway_vault SET version = $1, data = $2::jsonb WHERE id = 1 AND version = $3', [vault.version, data, expectedVersion]);
+  return result.rowCount === 1;
 }
