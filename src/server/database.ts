@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
-import { Pool } from 'pg';
+import { getPostgresPool } from './postgres.ts';
+import { workspaceDatabase } from './workspaceContext.ts';
+import { migrateWorkspaces } from './workspaceMigration.ts';
+import { migrateGoogleAccounts } from './googleAccounts.ts';
 import type { GradingRecord, GradingSummary } from '../types/grading.ts';
 import { gradingSummary } from '../utils/grading.ts';
 import type { GatewayVault } from '../types/aiGateway.ts';
@@ -12,22 +15,13 @@ import { DASHBOARD_METADATA_FIELDS, type DashboardMetadata } from '../types/grad
 const require = createRequire(import.meta.url);
 type LocalDatabase = InstanceType<typeof Database>;
 
-let pool: Pool | undefined;
 let sqlite: LocalDatabase | undefined;
 
 function isLocalMode(): boolean {
   return process.env.APP_LOCAL_MODE === 'true';
 }
 
-function getPool(): Pool {
-  if (pool) return pool;
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error('DATABASE_URL wajib dikonfigurasi untuk koneksi PostgreSQL.');
-  }
-  pool = new Pool({ connectionString });
-  return pool;
-}
+function getPool() { return workspaceDatabase; }
 
 function getLocalDatabase(): LocalDatabase {
   if (sqlite) return sqlite;
@@ -125,18 +119,37 @@ export async function initializeDatabase(): Promise<void> {
     return;
   }
 
-  await getPool().query(`CREATE TABLE IF NOT EXISTS ai_gateway_vault (id SMALLINT PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, data JSONB NOT NULL)`);
-  await getPool().query(`
+  if (process.env.APP_DATABASE_MIGRATE === 'false') {
+    for (const table of ['app_state', 'ai_gateway_vault', 'grading_records', 'app_users', 'app_workspaces', 'app_sessions']) {
+      await getPostgresPool().query(`SELECT 1 FROM ${table} LIMIT 0`);
+    }
+    const version=await getPostgresPool().query("SELECT value FROM app_schema_meta WHERE key='workspaces_v1'");
+    if(version.rows[0]?.value!=='1') throw new Error('Migrasi ruang kerja belum selesai.');
+    return;
+  }
+  await getPostgresPool().query(`CREATE TABLE IF NOT EXISTS ai_gateway_vault (id SMALLINT PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, data JSONB NOT NULL)`);
+  await getPostgresPool().query(`
     CREATE TABLE IF NOT EXISTS app_state (
       id SMALLINT PRIMARY KEY CHECK (id = 1),
       state JSONB NOT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
-  await getPool().query(`CREATE TABLE IF NOT EXISTS grading_records (
+  await getPostgresPool().query(`CREATE TABLE IF NOT EXISTS grading_records (
     id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, data JSONB NOT NULL, summary JSONB NOT NULL,
     version INTEGER NOT NULL, updated_at TIMESTAMPTZ NOT NULL
   ); CREATE INDEX IF NOT EXISTS grading_exam_idx ON grading_records(exam_id, updated_at);`);
+  await migrateWorkspaces(getPostgresPool());
+  await migrateGoogleAccounts(getPostgresPool());
+}
+
+/** Refuse to serve web traffic if a deployment accidentally uses a migration/owner role. */
+export async function verifyWorkspaceRuntime():Promise<void> {
+  const pool=getPostgresPool();
+  const role=(await pool.query('SELECT rolsuper,rolbypassrls,rolcreaterole,rolcreatedb FROM pg_roles WHERE rolname=current_user')).rows[0];
+  if(!role||role.rolsuper||role.rolbypassrls||role.rolcreaterole||role.rolcreatedb)throw new Error('Runtime web wajib memakai akun database terbatas, bukan akun migrasi.');
+  const tables=(await pool.query("SELECT c.relrowsecurity,c.relforcerowsecurity,pg_has_role(current_user,c.relowner,'MEMBER') AS owner_role FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN ('app_state','ai_gateway_vault','grading_records') AND c.relkind='r'")).rows;
+  if(tables.length!==3||tables.some(table=>!table.relrowsecurity||!table.relforcerowsecurity||table.owner_role))throw new Error('Isolasi RLS wajib aktif dan runtime tidak boleh menjadi pemilik tabel.');
 }
 
 export async function listGradingRecords(examId: string, offset = 0): Promise<{ records: GradingSummary[]; hasMore: boolean }> {
@@ -239,7 +252,7 @@ export async function saveAppState(state: Record<string, any>): Promise<void> {
   await getPool().query(
     `INSERT INTO app_state (id, state, updated_at)
      VALUES (1, $1::jsonb, NOW())
-     ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()`,
+     ON CONFLICT (workspace_id,id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()`,
     [JSON.stringify(protectedState)]
   );
 }
@@ -267,7 +280,7 @@ export async function saveGatewayVault(vault: GatewayVault, expectedVersion: num
     return result.changes === 1;
   }
   const result = expectedVersion === 0
-    ? await getPool().query('INSERT INTO ai_gateway_vault (id, version, data) VALUES (1, $1, $2::jsonb) ON CONFLICT(id) DO NOTHING', [vault.version, data])
+    ? await getPool().query('INSERT INTO ai_gateway_vault (id, version, data) VALUES (1, $1, $2::jsonb) ON CONFLICT(workspace_id,id) DO NOTHING', [vault.version, data])
     : await getPool().query('UPDATE ai_gateway_vault SET version = $1, data = $2::jsonb WHERE id = 1 AND version = $3', [vault.version, data, expectedVersion]);
   return result.rowCount === 1;
 }

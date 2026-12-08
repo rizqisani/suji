@@ -52,6 +52,13 @@ test('local server serves app state without login and binds to loopback', async 
   const sessionResponse = await fetch(`${origin}/api/auth/session`);
   assert.deepEqual(await sessionResponse.json(), { authenticated: true });
 
+  // A fresh installation has no API credentials and must still initialize.
+  const profilesResponse = await fetch(`${origin}/api/ai-gateway/profiles`);
+  assert.equal(profilesResponse.status, 200);
+  assert.deepEqual(await profilesResponse.json(), {
+    success: true, version: 0, activeId: null, profiles: [],
+  });
+
   const initialStateResponse = await fetch(`${origin}/api/app-state`);
   assert.equal(initialStateResponse.status, 200);
   assert.deepEqual(await initialStateResponse.json(), { success: true, state: null });

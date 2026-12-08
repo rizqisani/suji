@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { validateGatewayUrl } from './gatewayTransport.ts';
 import type { Express } from 'express';
 import type { GatewayConfig, GatewayProfiles, GatewayVault } from '../types/aiGateway.ts';
 import { loadGatewayVault, saveGatewayVault, loadAppState, saveAppState } from './database.ts';
@@ -9,6 +10,7 @@ export function validateAiGatewayConfig(value: unknown): GatewayConfig {
   let url: URL;
   try { url = new URL(config.baseUrl.trim()); } catch { throw new Error('Base URL AI Gateway tidak valid. Sertakan https:// atau http://.'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Gunakan URL HTTP/HTTPS tanpa kredensial di URL.');
+  validateGatewayUrl(url);
   return { baseUrl: url.toString().replace(/\/+$/, ''), model: config.model.trim(), apiKey: config.apiKey.trim(), ...(typeof config.visionModel === 'string' && config.visionModel.trim() ? { visionModel: config.visionModel.trim() } : {}) };
 }
 
@@ -76,7 +78,7 @@ export function registerGatewayProfiles(app: Express): void {
     } catch (error) { res.status(400).json({ success: false, error: (error as Error).message }); }
   });
   app.get('/api/ai-gateway/profiles', async (_req, res) => {
-    try { res.json({ success: true, ...publicProfiles(await loadGatewayVault()) }); }
+    try { if(process.env.APP_LOCAL_MODE!=='true')await migrateStoredGateway(); res.json({ success: true, ...publicProfiles(await loadGatewayVault()) }); }
     catch { res.status(500).json({ success: false, error: 'Profil API tidak dapat dibaca. Periksa kunci enkripsi aplikasi.' }); }
   });
   app.post('/api/ai-gateway/profiles/import', async (req, res) => {

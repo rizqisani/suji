@@ -1,3 +1,7 @@
+import { browserStorage } from './utils/workspaceStorage';
+import { selectWorkspace,notifyAccountChanged } from './utils/workspaceStorage';
+import { AccountsModal } from './components/AccountsModal';
+import type { AccountIdentity } from './types/account';
 import { getMatchingNumbering, getNextExamQuestionNumber, renumberExamQuestions } from './utils/matchingLayout';
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
@@ -12,6 +16,7 @@ import {
   deleteExamFromBank,
   loadSavedKopConfig,
   saveKopConfig,
+  createBlankExam,
 } from './utils/storage';
 import { SAMPLE_EXAMS } from './data/defaultPresets';
 import { getCmcCorrectList, isMcTrueFalse } from './utils/questionHelpers';
@@ -32,6 +37,7 @@ import { Sidebar } from './components/Sidebar';
 import { AiValidateExamModal } from './components/AiValidateExamModal';
 import { AiEditQuestionModal, EditableQuestionItem } from './components/AiEditQuestionModal';
 import { AiGatewaySettingsModal } from './components/AiGatewaySettingsModal';
+import {AiHelp} from './components/AiHelp';
 import { AiReviseExamModal } from './components/AiReviseExamModal';
 import { examRevisionFingerprint, saveExamRevision } from './utils/examRevision';
 import { LoginScreen } from './components/LoginScreen';
@@ -48,9 +54,12 @@ const GradingWorkspace = lazy(() => import('./components/GradingWorkspace'));
 const GradingDashboard = lazy(() => import('./components/GradingDashboard'));
 
 export default function App() {
-  const [authStatus, setAuthStatus] = useState<'loading' | 'login' | 'ready'>('loading');
+  const [authStatus, setAuthStatus] = useState<'loading' | 'login' | 'error' | 'ready'>('loading');
+  const [startupAttempt, setStartupAttempt] = useState(0);
   const [authError, setAuthError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [identity,setIdentity]=useState<AccountIdentity|null>(null);
+  const [isAccountsOpen,setIsAccountsOpen]=useState(false);
   const [exams, setExams] = useState<ExamPackage[]>([]);
   const [currentExam, setCurrentExam] = useState<ExamPackage>(SAMPLE_EXAMS[0]);
   const [kopConfig, setKopConfig] = useState<SchoolKopConfig>(loadSavedKopConfig());
@@ -77,6 +86,9 @@ export default function App() {
   const [isSingleQuestionModalOpen, setIsSingleQuestionModalOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isAiGatewaySettingsOpen, setIsAiGatewaySettingsOpen] = useState(false);
+  const [isAiHelpOpen,setIsAiHelpOpen]=useState(false);
+  const [aiWelcomeDismissed,setAiWelcomeDismissed]=useState(false);
+  useEffect(()=>{const open=()=>setIsAiHelpOpen(true);window.addEventListener('suji-ai-setup-required',open);return()=>window.removeEventListener('suji-ai-setup-required',open);},[]);
   const [isValidateModalOpen, setIsValidateModalOpen] = useState(false);
   const [isReviseExamOpen, setIsReviseExamOpen] = useState(false);
   const [auditEditTarget, setAuditEditTarget] = useState<EditableQuestionItem | null>(null);
@@ -85,7 +97,7 @@ export default function App() {
   // Foldable Sidebar state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem('siujian_sidebar_collapsed');
+      const saved = browserStorage.getItem('siujian_sidebar_collapsed');
       return saved !== null ? JSON.parse(saved) : false;
     } catch {
       return false;
@@ -100,7 +112,7 @@ export default function App() {
       setIsSidebarCollapsed((prev) => {
         const next = !prev;
         try {
-          localStorage.setItem('siujian_sidebar_collapsed', JSON.stringify(next));
+          browserStorage.setItem('siujian_sidebar_collapsed', JSON.stringify(next));
         } catch {}
         return next;
       });
@@ -117,8 +129,13 @@ export default function App() {
     }, 3500);
   };
 
-  const prepareAuthenticatedApp = async () => {
+  const prepareAuthenticatedApp = async (session?:AccountIdentity) => {
+    if(!isDesktopApp){
+      if(!session?.user?.id||!session.workspace?.id)throw new Error('Informasi ruang kerja belum tersedia. Muat ulang aplikasi.');
+      selectWorkspace(session.workspace.id);setIdentity(session);
+    }
     await initializeAppState();
+    const loaded=loadSavedExams();setExams(loaded);setCurrentExam(loaded[0]||createBlankExam());setKopConfig(loadSavedKopConfig());
     setAiGatewayConfig(loadAiGatewayConfig());
     setAuthError('');
     setAuthStatus('ready');
@@ -130,7 +147,7 @@ export default function App() {
       prepareAuthenticatedApp().catch((error) => {
         if (!active) return;
         setAuthError(error instanceof Error ? error.message : 'Tidak dapat memuat database lokal.');
-        setAuthStatus('login');
+        setAuthStatus('error');
       });
       return () => {
         active = false;
@@ -142,23 +159,23 @@ export default function App() {
         if (!response.ok) throw new Error(`Gagal memeriksa sesi (HTTP ${response.status}).`);
         return response.json();
       })
-      .then(async ({ authenticated }) => {
+      .then(async (session) => {
         if (!active) return;
-        if (!authenticated) {
+        if (!session.authenticated) {
           setAuthStatus('login');
           return;
         }
-        await prepareAuthenticatedApp();
+        await prepareAuthenticatedApp(session);
       })
       .catch((error) => {
         if (!active) return;
         setAuthError(error instanceof Error ? error.message : 'Tidak dapat menghubungi server.');
-        setAuthStatus('login');
+        setAuthStatus('error');
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [startupAttempt]);
 
   const handleLogin = async (username: string, password: string) => {
     setIsLoggingIn(true);
@@ -173,7 +190,7 @@ export default function App() {
       if (!response.ok || !result.success) {
         throw new Error(result.error || 'Login gagal.');
       }
-      await prepareAuthenticatedApp();
+      notifyAccountChanged();window.location.reload();
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Login gagal menghubungi server.');
     } finally {
@@ -186,7 +203,7 @@ export default function App() {
     try {
       const response = await fetch('/api/auth/logout', { method: 'POST' });
       if (!response.ok) throw new Error(`Gagal keluar (HTTP ${response.status}).`);
-      setAuthStatus('login');
+      notifyAccountChanged();window.location.reload();
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Gagal keluar dari aplikasi.');
     }
@@ -412,7 +429,33 @@ export default function App() {
   const totalExistingQuestions = getNextExamQuestionNumber(currentExam) - 1;
 
   if (authStatus === 'loading') {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">Menghubungkan ke server…</div>;
+    return <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">{isDesktopApp ? 'Memuat data lokal…' : 'Menghubungkan ke server…'}</div>;
+  }
+  if (authStatus === 'error') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
+        <section aria-labelledby="startup-error-title" className="w-full max-w-md space-y-5 rounded-2xl border border-slate-200 bg-white p-8 shadow-xl">
+          <h1 id="startup-error-title" className="text-xl font-black text-slate-900">SI-Ujian belum dapat dibuka</h1>
+          <p className="text-sm text-slate-600">
+            {isDesktopApp
+              ? 'Aplikasi desktop tidak memerlukan nama pengguna atau kata sandi. Terjadi kendala saat memuat data lokal.'
+              : 'Terjadi kendala saat memuat aplikasi. Silakan coba lagi.'}
+          </p>
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{authError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthError('');
+              setAuthStatus('loading');
+              setStartupAttempt((attempt) => attempt + 1);
+            }}
+            className="w-full rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800"
+          >
+            Coba lagi
+          </button>
+        </section>
+      </main>
+    );
   }
   if (authStatus !== 'ready') {
     return <LoginScreen busy={isLoggingIn} error={authError} onLogin={handleLogin} />;
@@ -474,6 +517,8 @@ export default function App() {
           aiGatewayConfigured={Boolean(aiGatewayConfig)}
           onLogout={() => openDocumentAction(() => { void handleLogout(); })}
           showLogout={!isDesktopApp}
+            onOpenAccounts={()=>openDocumentAction(()=>setIsAccountsOpen(true))}
+            accountName={identity?.user.username}
           savedCount={exams.length}
           onToggleSidebar={handleToggleSidebar}
           isSidebarCollapsed={isSidebarCollapsed}
@@ -687,6 +732,9 @@ export default function App() {
         onClose={() => setIsAiGatewaySettingsOpen(false)}
         onSave={setAiGatewayConfig}
       />
+      {!isDesktopApp&&!aiGatewayConfig&&!aiWelcomeDismissed&&<aside className="no-print fixed bottom-4 right-4 z-40 max-w-sm rounded-xl border border-blue-200 bg-white p-4 shadow-lg"><h2 className="font-bold">Mulai menggunakan AI</h2><p className="my-2 text-sm">Belum ada profil AI aktif. Siapkan API key sendiri untuk fitur AI; fitur non-AI tetap dapat digunakan.</p><div className="flex flex-wrap gap-2 text-sm"><button className="rounded bg-blue-700 px-3 py-2 text-white" onClick={()=>setIsAiGatewaySettingsOpen(true)}>Atur AI</button><button className="rounded border px-3 py-2" onClick={()=>setIsAiHelpOpen(true)}>Lihat panduan</button><button className="px-2" onClick={()=>setAiWelcomeDismissed(true)}>Nanti</button></div></aside>}
+      {isAiHelpOpen&&<AiHelp onClose={()=>setIsAiHelpOpen(false)} onSetup={()=>{setIsAiHelpOpen(false);setIsAiGatewaySettingsOpen(true);}}/>}
+      {!isDesktopApp&&identity&&isAccountsOpen&&<AccountsModal identity={identity} onClose={()=>setIsAccountsOpen(false)} onSignedOut={()=>{notifyAccountChanged();window.location.reload();}}/>}
     </div>
   );
 }

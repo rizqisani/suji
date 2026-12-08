@@ -1,7 +1,6 @@
 import React from 'react';
 import { buildMatchingLayout, getMatchingNumberRangeLabel } from '../utils/matchingLayout';
 import { ExamPackage } from '../types/exam';
-import { DocumentToolbar } from './DocumentToolbar';
 import { DocumentKopHeader } from './DocumentKopHeader';
 import { resolveStatementLabels } from '../utils/questionHelpers';
 
@@ -29,10 +28,6 @@ export const StudentAnswerSheetView: React.FC<StudentAnswerSheetViewProps> = ({ 
 
   return (
     <div className="space-y-4">
-      <DocumentToolbar
-        title="Lembar Jawaban Siswa (LJS) Blanko 1 Lembar"
-      />
-
       <div className="print-container bg-slate-200/70 p-2 sm:p-6 rounded-2xl flex justify-center">
         <div
           id="printable-ljs"

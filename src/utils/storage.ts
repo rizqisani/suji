@@ -1,3 +1,5 @@
+import { browserStorage } from './workspaceStorage';
+import { isWebWorkspace } from './workspaceStorage';
 import { ExamPackage, SchoolKopConfig, SchoolKopProfile } from '../types/exam';
 import { DEFAULT_KOP_CONFIG } from '../data/curriculumData';
 import { SAMPLE_EXAMS } from '../data/defaultPresets';
@@ -6,18 +8,27 @@ import { notifyAppStateChanged } from './appStateEvents';
 export const STORAGE_KEY_EXAMS = 'si_ujian_exam_bank_v1';
 export const STORAGE_KEY_KOP = 'si_ujian_kop_config_v1';
 
+export function emptySchoolKop():SchoolKopConfig { return Object.fromEntries(Object.keys(DEFAULT_KOP_CONFIG).map(key=>[key,''])) as unknown as SchoolKopConfig; }
+export function createBlankExam():ExamPackage {
+  const sample=structuredClone(SAMPLE_EXAMS[0]),now=new Date().toISOString();
+  return {...sample,id:crypto.randomUUID(),createdAt:now,updatedAt:now,kopConfig:emptySchoolKop(),
+    examSummary:{...sample.examSummary,title:'Naskah baru',grade:'',subject:'',curriculum:'',academicYear:'',duration:'',generalInstructions:[]},
+    multipleChoice:[],complexMultipleChoice:[],matching:[],shortAnswer:[],essay:[]};
+}
+
 export function loadSavedExams(): ExamPackage[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_EXAMS);
+    const raw = browserStorage.getItem(STORAGE_KEY_EXAMS);
     if (raw === null) {
+      if(isWebWorkspace)return [];
       // First time initialization: seed with default presets
       try {
-        localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(SAMPLE_EXAMS));
+        browserStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(SAMPLE_EXAMS));
       } catch {}
       return SAMPLE_EXAMS;
     }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return SAMPLE_EXAMS;
+    if (!Array.isArray(parsed)) return isWebWorkspace?[]:SAMPLE_EXAMS;
     return parsed.map((exam: ExamPackage) => {
       if (!exam?.examSummary) return exam;
       const isLegacySas = exam.examSummary.examType === 'SAS';
@@ -37,7 +48,7 @@ export function loadSavedExams(): ExamPackage[] {
     });
   } catch (e) {
     console.error('Failed to load exams from localStorage', e);
-    return SAMPLE_EXAMS;
+    return isWebWorkspace?[]:SAMPLE_EXAMS;
   }
 }
 
@@ -59,7 +70,7 @@ export function saveExamToBank(exam: ExamPackage): void {
       newList = [safeExam, ...currentList];
     }
 
-    localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(newList));
+    browserStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(newList));
     notifyAppStateChanged();
   } catch (e) {
     console.error('Failed to save exam to localStorage', e);
@@ -85,7 +96,7 @@ export function saveMultipleExamsToBank(exams: ExamPackage[]): ExamPackage[] {
       }
     }
 
-    localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(listCopy));
+    browserStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(listCopy));
     notifyAppStateChanged();
     return listCopy;
   } catch (e) {
@@ -98,7 +109,7 @@ export function deleteExamFromBank(id: string, currentExams?: ExamPackage[]): Ex
   const sourceList = Array.isArray(currentExams) && currentExams.length > 0 ? currentExams : loadSavedExams();
   const filtered = sourceList.filter((item) => item.id !== id);
   try {
-    localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(filtered));
+    browserStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(filtered));
     notifyAppStateChanged();
   } catch (e) {
     console.error('Failed to persist deleted exam state to localStorage', e);
@@ -108,17 +119,17 @@ export function deleteExamFromBank(id: string, currentExams?: ExamPackage[]): Ex
 
 export function loadSavedKopConfig(): SchoolKopConfig {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_KOP);
-    if (!raw) return DEFAULT_KOP_CONFIG;
-    return { ...DEFAULT_KOP_CONFIG, ...JSON.parse(raw) };
+    const raw = browserStorage.getItem(STORAGE_KEY_KOP);
+    if (!raw) return isWebWorkspace?emptySchoolKop():DEFAULT_KOP_CONFIG;
+    return { ...(isWebWorkspace?emptySchoolKop():DEFAULT_KOP_CONFIG), ...JSON.parse(raw) };
   } catch (e) {
-    return DEFAULT_KOP_CONFIG;
+    return isWebWorkspace?emptySchoolKop():DEFAULT_KOP_CONFIG;
   }
 }
 
 export function saveKopConfig(config: SchoolKopConfig): void {
   try {
-    localStorage.setItem(STORAGE_KEY_KOP, JSON.stringify(config));
+    browserStorage.setItem(STORAGE_KEY_KOP, JSON.stringify(config));
     notifyAppStateChanged();
   } catch (e) {
     console.error('Failed to save kop config', e);
@@ -163,16 +174,17 @@ export const DEFAULT_SCHOOL_PROFILES: SchoolKopProfile[] = [
 
 export function loadSavedSchoolProfiles(): SchoolKopProfile[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_PROFILES);
+    const raw = browserStorage.getItem(STORAGE_KEY_PROFILES);
     if (raw === null) {
-      localStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(DEFAULT_SCHOOL_PROFILES));
+      if(isWebWorkspace)return [];
+      browserStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(DEFAULT_SCHOOL_PROFILES));
       return DEFAULT_SCHOOL_PROFILES;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_SCHOOL_PROFILES;
+    return Array.isArray(parsed) && (parsed.length > 0||isWebWorkspace) ? parsed : isWebWorkspace?[]:DEFAULT_SCHOOL_PROFILES;
   } catch (e) {
     console.error('Failed to load school profiles', e);
-    return DEFAULT_SCHOOL_PROFILES;
+    return isWebWorkspace?[]:DEFAULT_SCHOOL_PROFILES;
   }
 }
 
@@ -194,7 +206,7 @@ export function saveSchoolProfile(profile: Omit<SchoolKopProfile, 'id' | 'update
     } else {
       updated = [newProfile, ...list];
     }
-    localStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(updated));
+    browserStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(updated));
     notifyAppStateChanged();
     return updated;
   } catch (e) {
@@ -207,7 +219,7 @@ export function deleteSchoolProfile(id: string): SchoolKopProfile[] {
   try {
     const list = loadSavedSchoolProfiles();
     const filtered = list.filter((p) => p.id !== id);
-    localStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(filtered));
+    browserStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(filtered));
     notifyAppStateChanged();
     return filtered;
   } catch (e) {

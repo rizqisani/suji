@@ -1,3 +1,4 @@
+import { browserStorage } from './workspaceStorage';
 import { notifyAppStateChanged } from './appStateEvents';
 
 export const GRADING_PANEL_WIDTH_KEY = 'si_ujian_grading_scan_width_v1';
@@ -10,13 +11,13 @@ export function clampScanWidth(value: unknown): number {
 }
 export function loadScanWidth(): number {
   try {
-    const raw = localStorage.getItem(GRADING_PANEL_WIDTH_KEY);
+    const raw = browserStorage.getItem(GRADING_PANEL_WIDTH_KEY);
     return raw?.trim() ? clampScanWidth(Number(raw)) : DEFAULT_SCAN_WIDTH;
   } catch { return DEFAULT_SCAN_WIDTH; }
 }
 export function saveScanWidth(width: number): void {
   try {
-    localStorage.setItem(GRADING_PANEL_WIDTH_KEY, String(clampScanWidth(width)));
+    browserStorage.setItem(GRADING_PANEL_WIDTH_KEY, String(clampScanWidth(width)));
     notifyAppStateChanged();
   } catch { /* Resizing still works when browser storage is unavailable. */ }
 }

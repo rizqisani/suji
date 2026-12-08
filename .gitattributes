@@ -1,0 +1,2 @@
+# PostgreSQL initialization scripts must remain executable by Linux shells after checkout.
+deploy/*.sh text eol=lf

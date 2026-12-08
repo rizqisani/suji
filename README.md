@@ -4,6 +4,14 @@
 
 # SI-Ujian
 
+Panduan instalasi server dengan Docker, PostgreSQL, dan HTTPS: [Deployment VPS](deploy/README.md).
+
+## Akun dan ruang kerja pribadi pada versi web
+
+Admin layanan dapat membuka **Akun → Tambah pengguna**, membuat akun dengan ruang kerja pribadi kosong, menonaktifkan akun, dan mengatur ulang kata sandi pengguna. Setiap pengguna dapat mengganti kata sandinya sendiri. Pendaftaran publik dan undangan ruang kerja bersama belum diaktifkan. Data naskah, pemeriksaan, scan, dashboard, dan profil AI dipisahkan per ruang kerja dengan PostgreSQL RLS. Hak admin layanan tidak otomatis membuka data ruang pribadi pengguna lain.
+
+Migrasi pertama mempertahankan seluruh data lama dalam ruang kerja pemilik yang ditentukan oleh APP_USERNAME/APP_PASSWORD. Setelah itu autentikasi memakai hash kata sandi dan sesi di database; perubahan password tidak direset saat deployment berikutnya. Setiap ruang kerja web harus mengatur profil AI sendiri. Desktop tetap memakai SQLite lokal dan tidak memerlukan akun.
+
 ## Versi 3.9 — Dashboard semua data dan manajemen
 
 **Rekap Penilaian** kini dibuka dengan **Semua data → seluruh naskah**. Naskah individual tetap dapat dipilih. **Ringkasan manajemen** menyediakan sudut pandang Manajemen sekolah/wakakur, Wali kelas, dan Guru/mapel, dengan pengelompokan per mata pelajaran, kelas, naskah, atau nama guru. Kelompok dipisahkan menurut sekolah dan tahun ajaran yang tersimpan; kelompok mata pelajaran juga dipisahkan menurut jenjang/kelas acuan. Setiap kelompok menampilkan jumlah naskah dan pemeriksaan, nilai final, rata-rata hasil final, ketuntasan, pekerjaan belum final, dan prioritas tindak lanjut. **Lihat kelompok** menerapkan filter kelompok tersebut; **Reset filter · semua data** mengembalikan seluruh cakupan. Prioritas menampilkan hasil yang belum selesai ditinjau atau nilai final di bawah batas rekap. Ringkasan lintas ujian bersifat deskriptif per pemeriksaan, bukan nilai rapor/peringkat mutu guru. Pilihan sudut pandang mengatur ringkasan dan tidak membuat akun atau hak akses pengguna.

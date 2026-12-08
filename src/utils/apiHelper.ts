@@ -1,3 +1,4 @@
+import { browserStorage,isWebWorkspace } from './workspaceStorage';
 import { notifyAppStateChanged } from './appStateEvents';
 import { readableApiError } from './apiErrors.ts';
 
@@ -43,7 +44,7 @@ export const STORAGE_KEY_AI_GATEWAY = 'si_ujian_ai_gateway_v1';
 
 export function loadAiGatewayConfig(): AiGatewayConfig | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_AI_GATEWAY);
+    const raw = browserStorage.getItem(STORAGE_KEY_AI_GATEWAY);
     if (!raw) return null;
     const config = JSON.parse(raw) as Partial<AiGatewayConfig>;
     if (
@@ -64,9 +65,9 @@ export function saveAiGatewayConfig(config: AiGatewayConfig | null): void {
   try {
     if (config) {
       if (config.apiKey) throw new Error('API key harus disimpan melalui profil terenkripsi.');
-      localStorage.setItem(STORAGE_KEY_AI_GATEWAY, JSON.stringify({ ...config, apiKey: '' }));
+      browserStorage.setItem(STORAGE_KEY_AI_GATEWAY, JSON.stringify({ ...config, apiKey: '' }));
     } else {
-      localStorage.removeItem(STORAGE_KEY_AI_GATEWAY);
+      browserStorage.removeItem(STORAGE_KEY_AI_GATEWAY);
     }
     notifyAppStateChanged();
   } catch (error) {
@@ -78,6 +79,9 @@ export function saveAiGatewayConfig(config: AiGatewayConfig | null): void {
 export function fetchWithAiGateway(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   const config = loadAiGatewayConfig();
+  let manualGrading=false;
+  if(input==='/api/grade-answer-sheet'&&typeof init.body==='string'){try{manualGrading=JSON.parse(init.body).manual===true;}catch{/* Invalid input is handled by the server. */}}
+  if(isWebWorkspace&&!config&&!manualGrading){window.dispatchEvent(new Event('suji-ai-setup-required'));return Promise.reject(new Error('Anda belum mengatur layanan AI. Buka Atur AI untuk membuat profil dan memasukkan API key Anda.'));}
   if (config?.profileId) {
     headers.set('x-ai-gateway-profile', config.profileId);
     headers.delete('x-ai-gateway-config');

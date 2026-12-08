@@ -976,7 +976,7 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
     new Paragraph({
       alignment: AlignmentType.CENTER,
       heading: HeadingLevel.HEADING_1,
-      spacing: { before: 60, after: 40 },
+      spacing: { before: 40, after: 20 },
       children: [
         new TextRun({
           text: 'KISI-KISI PENULISAN SOAL ASESMEN / UJIAN SEKOLAH',
@@ -988,7 +988,7 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 0, after: 160 },
+      spacing: { before: 0, after: 80 },
       children: [
         ...mathTextRuns({
           text: `${safeExamTitle(examSummary)} - TAHUN AJARAN ${safeAcademicYear(examSummary)}`,
@@ -1042,10 +1042,11 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
   });
 
   children.push(idTable);
-  children.push(new Paragraph({ spacing: { before: 80, after: 120 } }));
+  children.push(new Paragraph({ spacing: { before: 40, after: 60 } }));
 
   // Matrix Table
   const colWidths = [500, 2000, 1800, 2706, 1100, 1000, 500, 600]; // total = 10206
+  const matrixCellMargins = { top: 30, bottom: 30, left: 50, right: 50 };
   const headers = ['No', 'Capaian Pembelajaran / KD', 'Materi Pokok', 'Indikator Soal', 'Level Kognitif', 'Bentuk Soal', 'No Soal', 'Skor'];
 
   const matrixTableRows: TableRow[] = [
@@ -1054,11 +1055,13 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
       children: headers.map((h, i) =>
         new TableCell({
           width: { size: colWidths[i], type: WidthType.DXA },
+          margins: matrixCellMargins,
           shading: { type: ShadingType.CLEAR, fill: 'E2E8F0' },
           verticalAlign: VerticalAlign.CENTER,
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 0 },
               children: [...mathTextRuns({ text: h, font: MAIN_FONT, size: 18, bold: true })],
             }),
           ],
@@ -1080,14 +1083,14 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
     matrixTableRows.push(
       new TableRow({
         children: [
-          new TableCell({ width: { size: colWidths[0], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(rowIdx++), font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[1], type: WidthType.DXA }, children: [new Paragraph({ children: [...mathTextRuns({ text: examSummary.subject, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[2], type: WidthType.DXA }, children: [new Paragraph({ children: [...mathTextRuns({ text: materi, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[3], type: WidthType.DXA }, children: [new Paragraph({ children: [...mathTextRuns({ text: indikator, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[4], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: level, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[5], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: bentuk, font: MAIN_FONT, size: 18 })] })] }),
-          new TableCell({ width: { size: colWidths[6], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(noSoal), font: MAIN_FONT, size: 18, bold: true })] })] }),
-          new TableCell({ width: { size: colWidths[7], type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [...mathTextRuns({ text: String(skor), font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[0], type: WidthType.DXA }, margins: matrixCellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [...mathTextRuns({ text: String(rowIdx++), font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[1], type: WidthType.DXA }, margins: matrixCellMargins, children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [...mathTextRuns({ text: examSummary.subject, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[2], type: WidthType.DXA }, margins: matrixCellMargins, children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [...mathTextRuns({ text: materi, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[3], type: WidthType.DXA }, margins: matrixCellMargins, children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [...mathTextRuns({ text: indikator, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[4], type: WidthType.DXA }, margins: matrixCellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [...mathTextRuns({ text: level, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[5], type: WidthType.DXA }, margins: matrixCellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [...mathTextRuns({ text: bentuk, font: MAIN_FONT, size: 18 })] })] }),
+          new TableCell({ width: { size: colWidths[6], type: WidthType.DXA }, margins: matrixCellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [...mathTextRuns({ text: String(noSoal), font: MAIN_FONT, size: 18, bold: true })] })] }),
+          new TableCell({ width: { size: colWidths[7], type: WidthType.DXA }, margins: matrixCellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [...mathTextRuns({ text: String(skor), font: MAIN_FONT, size: 18 })] })] }),
         ],
       })
     );
@@ -1118,7 +1121,7 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
   );
 
   children.push(
-    new Paragraph({ spacing: { before: 300, after: 100 } }),
+    new Paragraph({ spacing: { before: 120, after: 60 } }),
     createSignatureBlock(kopConfig)
   );
 
@@ -1126,7 +1129,10 @@ export async function generateKisiKisiDocx(exam: ExamPackage): Promise<Document>
     sections: [
       {
         properties: {
-          page: COMMON_PAGE_SETUP,
+          page: {
+            ...COMMON_PAGE_SETUP,
+            margin: { ...COMMON_PAGE_SETUP.margin, top: 650, bottom: 650 },
+          },
         },
         footers: {
           default: DOC_FOOTER,

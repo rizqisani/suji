@@ -1,0 +1,94 @@
+name: suji-vps
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: suji
+      POSTGRES_USER: suji
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Isi APP_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/10-runtime-role.sh:/docker-entrypoint-initdb.d/10-runtime-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U suji -d suji"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  migrate:
+    build: .
+    image: suji-vps-app
+    init: true
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_LOCAL_MODE: "false"
+      APP_DATABASE_MIGRATE: "true"
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Isi APP_ENCRYPTION_KEY}
+      APP_USERNAME: ${APP_USERNAME:?Isi APP_USERNAME}
+      APP_PASSWORD: ${APP_PASSWORD:?Isi APP_PASSWORD}
+      DATABASE_URL: postgresql://suji:${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD}@db:5432/suji
+    command:
+      - node
+      - --import
+      - tsx
+      - -e
+      - "import('./src/server/database.ts').then(async m=>{await m.initializeDatabase();process.exit(0)}).catch(e=>{console.error(e);process.exit(1)})"
+  app:
+    build: .
+    image: suji-vps-app
+    restart: unless-stopped
+    init: true
+    mem_limit: 1536m
+    cpus: 2
+    pids_limit: 128
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+      - /home/node/.cache:size=64m,uid=1000,gid=1000,mode=0700
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      APP_LOCAL_MODE: "false"
+      APP_DATABASE_MIGRATE: "false"
+      APP_TRUST_PROXY: "1"
+      DATABASE_URL: postgresql://suji_app:${APP_DB_PASSWORD:?Isi APP_DB_PASSWORD}@db:5432/suji
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Isi APP_ENCRYPTION_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      APP_URL: https://${DOMAIN:?Isi DOMAIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/auth/session').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:?Isi DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

@@ -37,6 +37,8 @@ interface NavbarProps {
   aiGatewayConfigured: boolean;
   onLogout: () => void;
   showLogout?: boolean;
+  onOpenAccounts?:()=>void;
+  accountName?:string;
   savedCount: number;
   onToggleSidebar?: () => void;
   isSidebarCollapsed?: boolean;
@@ -54,6 +56,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   aiGatewayConfigured,
   onLogout,
   showLogout = true,
+  onOpenAccounts,
+  accountName,
   savedCount,
   onToggleSidebar,
   isSidebarCollapsed,
@@ -247,6 +251,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <RefreshCw className="w-3.5 h-3.5 text-blue-700" />
               <span>Cek Update</span>
             </button>
+          )}
+          {showLogout && (
+            <button onClick={onOpenAccounts} className="max-w-48 truncate rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-900" title={accountName}>Akun · {accountName}</button>
           )}
           {showLogout && (
             <button

@@ -530,12 +530,17 @@ function drawTable(
   headers: string[],
   rows: string[][],
   colWidths: number[],
-  opts: { fontSize?: number; headerFill?: [number, number, number]; colAligns?: ('left' | 'center' | 'right')[] } = {}
+  opts: {
+    fontSize?: number;
+    headerFill?: [number, number, number];
+    colAligns?: ('left' | 'center' | 'right')[];
+    rowPaddingMm?: number;
+  } = {}
 ) {
   const fontSize = opts.fontSize ?? 8.5;
   const lineH = fontSize * 0.42;
   const padX = 1.6;
-  const padY = 1.5;
+  const padY = opts.rowPaddingMm ?? 1.5;
   const headerFill = opts.headerFill ?? [226, 232, 240];
 
   const drawRow = (cells: string[], isHeader: boolean, fill?: [number, number, number], isBoldRow = false) => {
@@ -1022,19 +1027,19 @@ async function renderKisiKisiPdf(cursor: PdfCursor, exam: ExamPackage) {
     sizePt: 11.5,
     style: 'bold',
     align: 'center',
-    afterMm: 0.8,
+    afterMm: 0.5,
   });
   cursor.drawTextBlock(`${getSafeExamTitle(exam)} - TAHUN AJARAN ${summary.academicYear || '2024/2025'}`, {
     sizePt: 9.5,
     style: 'bold',
     align: 'center',
-    afterMm: 2,
+    afterMm: 1.2,
   });
 
   const totalItems = mc.length + cmc.length + matching.length + sa.length + essay.length;
   cursor.drawTextBlock(
     `Satuan Pendidikan: ${kop.schoolName || '-'}   |   Mapel: ${summary.subject || '-'}   |   Kelas: ${summary.grade || '-'}   |   Total: ${totalItems} Butir`,
-    { sizePt: 8.8, align: 'center', afterMm: 4 }
+    { sizePt: 8.8, align: 'center', afterMm: 2.5 }
   );
 
   const w = cursor.contentW;
@@ -1106,6 +1111,7 @@ async function renderKisiKisiPdf(cursor: PdfCursor, exam: ExamPackage) {
 
   drawTable(cursor, headers, rows, colWidths, {
     fontSize: 8,
+    rowPaddingMm: 0.8,
     colAligns: ['center', 'left', 'left', 'left', 'center', 'center', 'center', 'center'],
   });
 

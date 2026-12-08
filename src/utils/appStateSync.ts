@@ -1,3 +1,4 @@
+import { browserStorage } from './workspaceStorage';
 import {
   loadSavedExams,
   loadSavedKopConfig,
@@ -5,6 +6,7 @@ import {
   STORAGE_KEY_EXAMS,
   STORAGE_KEY_KOP,
   STORAGE_KEY_PROFILES,
+  emptySchoolKop,
 } from './storage';
 import {
   type AiGatewayConfig,
@@ -35,15 +37,15 @@ function readLocalAppState(): AppStateSnapshot {
 
 function hasCompleteLocalSnapshot(): boolean {
   return [STORAGE_KEY_EXAMS, STORAGE_KEY_KOP, STORAGE_KEY_PROFILES].every(
-    (key) => localStorage.getItem(key) !== null
+    (key) => browserStorage.getItem(key) !== null
   );
 }
 
 function applyAppState(state: AppStateSnapshot): void {
-  localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(state.exams));
-  localStorage.setItem(STORAGE_KEY_KOP, JSON.stringify(state.kopConfig));
-  localStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(state.schoolProfiles));
-  localStorage.setItem(GRADING_PANEL_WIDTH_KEY, String(clampScanWidth(state.gradingScanWidth)));
+  browserStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(state.exams));
+  browserStorage.setItem(STORAGE_KEY_KOP, JSON.stringify(state.kopConfig));
+  browserStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(state.schoolProfiles));
+  browserStorage.setItem(GRADING_PANEL_WIDTH_KEY, String(clampScanWidth(state.gradingScanWidth)));
 }
 
 async function requestServerState(method: 'GET' | 'PUT', state?: AppStateSnapshot) {
@@ -56,6 +58,14 @@ async function requestServerState(method: 'GET' | 'PUT', state?: AppStateSnapsho
 }
 
 export async function initializeAppState(): Promise<void> {
+  if(import.meta.env?.MODE!==undefined&&import.meta.env.MODE!=='desktop'){
+    // Server is canonical in the web app. Global/previous-account browser data is never imported.
+    const result=await requestServerState('GET');
+    const state=result.state||{exams:[],kopConfig:emptySchoolKop(),schoolProfiles:[],aiGatewayConfig:null};
+    applyAppState(state);
+    await initializeGatewayProfiles(null);
+    return;
+  }
   await initializeGatewayProfiles(loadAiGatewayConfig());
   const localState = readLocalAppState();
   if (import.meta.env.MODE === 'desktop' && hasCompleteLocalSnapshot()) {

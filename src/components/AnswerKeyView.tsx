@@ -5,7 +5,6 @@ import React, { useState } from 'react';
 import { ExamPackage } from '../types/exam';
 import { DocumentKopHeader } from './DocumentKopHeader';
 import { KeyRound, Upload, Download } from 'lucide-react';
-import { DocumentToolbar } from './DocumentToolbar';
 import { AnswerKeyImportModal } from './AnswerKeyImportModal';
 import { buildAnswerKeyJsonPayload } from '../utils/answerKeyImporter';
 import {
@@ -53,10 +52,6 @@ export const AnswerKeyView: React.FC<AnswerKeyViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <DocumentToolbar
-        title="Kunci Jawaban & Pembahasan Lengkap"
-      />
-
       {/* Bar Impor & Ekspor JSON Kunci Jawaban */}
       <div className="no-print bg-indigo-50/70 border border-indigo-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center space-x-2 text-indigo-950">

@@ -3,6 +3,10 @@ export interface PrintPdfOptions {
   marginMm?: number;
 }
 
+function escapeHtmlText(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
+}
+
 /**
  * Triggers reliable printer dialog using an isolated print iframe to bypass iframe sandbox restrictions
  * Fully supports modern CSS, @media print, and native "Save as PDF" / "Simpan sebagai PDF"
@@ -59,7 +63,7 @@ export function printElementDirectly(
     <html lang="id">
       <head>
         <meta charset="UTF-8" />
-        <title>${docTitle}</title>
+        <title>${escapeHtmlText(docTitle)}</title>
         ${stylesHtml}
         <style>
           @page {
@@ -139,7 +143,7 @@ export function downloadPrintableHtml(elementId: string, docTitle: string = 'Nas
     <html lang="id">
       <head>
         <meta charset="UTF-8" />
-        <title>${docTitle}</title>
+        <title>${escapeHtmlText(docTitle)}</title>
         ${stylesHtml}
         <style>
           @page {

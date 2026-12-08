@@ -4,7 +4,6 @@ import { cmcMaxScore } from '../utils/multiSelectScoring';
 import { MathInput } from './MathInput';
 import React, { useState } from 'react';
 import { ExamPackage, QuestionType } from '../types/exam';
-import { DocumentToolbar } from './DocumentToolbar';
 import { DocumentKopHeader } from './DocumentKopHeader';
 import { fetchWithAiGateway } from '../utils/apiHelper';
 import {
@@ -237,10 +236,6 @@ export const KisiKisiView: React.FC<KisiKisiViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <DocumentToolbar
-        title="Kisi-Kisi Penulisan Soal (Matrix Standar Kemdikbud)"
-      />
-
       {onUpdateExam && (
         <div className="no-print bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="text-slate-600">

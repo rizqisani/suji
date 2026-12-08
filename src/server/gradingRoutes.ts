@@ -196,6 +196,7 @@ export function registerGradingRoutes(app: Express, analyze: Analyzer, evaluate:
     try {
       const version = Number(req.query.version);
       if (!Number.isInteger(version) || version < 1) return res.status(400).json({ success: false, error: 'Versi hasil pemeriksaan tidak valid.' });
+      if (!await loadGradingRecord(String(req.params.id))) return res.status(404).json({ success: false, error: 'Hasil pemeriksaan tidak ditemukan.' });
       if (!await deleteGradingRecord(String(req.params.id), version)) return res.status(409).json({ success: false, error: 'Hasil sudah diubah atau dihapus. Muat ulang riwayat.' });
       return res.json({ success: true });
     } catch { return res.status(500).json({ success: false, error: 'Gagal menghapus hasil pemeriksaan.' }); }

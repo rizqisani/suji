@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Request, Response } from 'express';
 import dotenv from 'dotenv';
+import {registerGoogleAuth} from './src/server/googleAuth.ts';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Server } from 'node:http';
@@ -20,14 +21,13 @@ import { QUICK_CHECK_INSTRUCTION } from './src/server/quickCheckReading.ts';
 import { DISCUSSION_INSTRUCTION, registerGradingDiscussion } from './src/server/gradingDiscussion.ts';
 import { ANSWER_EVALUATION_INSTRUCTION } from './src/server/gradingEvaluation.ts';
 import { MATCHING_GUIDANCE } from './src/utils/matchingLayout.ts';
-import {
-  createSessionToken,
-  SESSION_TTL_SECONDS,
-  validateAuthConfiguration,
-  verifyLogin,
-  verifySessionToken,
-} from './src/server/auth.ts';
-import { initializeDatabase, loadAppState, saveAppState } from './src/server/database.ts';
+import { securityHeaders, sameOrigin, rateLimit, concurrentRequests } from './src/server/security.ts';
+import { gatewayRequest } from './src/server/gatewayTransport.ts';
+import { createAccountService,AccountError,ACCOUNT_SESSION_TTL,type AccountService } from './src/server/accounts.ts';
+import { PasswordBusyError } from './src/server/passwords.ts';
+import { withWorkspace } from './src/server/workspaceContext.ts';
+import type { AccountIdentity } from './src/types/account.ts';
+import { initializeDatabase, verifyWorkspaceRuntime, loadAppState, saveAppState } from './src/server/database.ts';
 import type { GatewayConfig as AiGatewayConfig } from './src/types/aiGateway.ts';
 import { registerGatewayProfiles, migrateStoredGateway, importLegacyGateway, resolveGatewayConfig, validateAiGatewayConfig } from './src/server/gatewayProfiles.ts';
 import { Packer, Document } from 'docx';
@@ -47,8 +47,49 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-
+let accounts:AccountService|undefined;
+app.disable('x-powered-by');
+if (process.env.APP_TRUST_PROXY === '1') app.set('trust proxy', 1);
+app.use(securityHeaders);
+// Google returns a cross-site top-level GET. This single callback validates its
+// own one-use state + browser cookie + nonce; all other routes retain sameOrigin.
+app.use('/api',(req,res,next)=>req.method==='GET'&&req.path==='/auth/google/callback'?next():sameOrigin(req,res,next));
+registerGoogleAuth(app,setSessionCookie);
+app.use('/api/auth/login', rateLimit(10, 15 * 60 * 1000));
+app.use('/api/auth', express.json({ limit: '8kb' }));
+app.use('/api', async (req, res, next) => {
+  if (['/auth/login', '/auth/session', '/auth/logout'].includes(req.path)) return next();
+  try {
+    if (process.env.APP_LOCAL_MODE !== 'true') {
+      const token=getSessionToken(req),identity=token&&accounts?await accounts.authenticate(token):null;
+      if(!identity)return res.status(401).json({success:false,error:'Silakan login untuk melanjutkan.'});
+      if(req.get('x-workspace-id')!==identity.workspace.id)return res.status(409).json({success:false,code:'WORKSPACE_SESSION_CHANGED',error:'Sesi ruang kerja berubah. Muat ulang aplikasi.'});
+      res.locals.identity=identity;
+    }
+    next();
+  } catch(error) { next(error); }
+});
+app.use('/api/accounts',express.json({limit:'8kb'}));
+app.use('/api', rateLimit(240, 60 * 1000), concurrentRequests(Number(process.env.APP_MAX_CONCURRENT || 4)));
 app.use(express.json({ limit: '50mb' }));
+app.use('/api',(_req,res,next)=>{
+  const identity=res.locals.identity as AccountIdentity|undefined;
+  if(identity)return withWorkspace({userId:identity.user.id,workspaceId:identity.workspace.id},next);
+  next();
+});
+
+function accountFailure(res:Response,error:unknown):void {
+  const status=error instanceof AccountError?error.status:error instanceof PasswordBusyError?503:500;
+  res.status(status).json({success:false,error:status===500?'Layanan akun tidak dapat memproses permintaan.':(error as Error).message});
+}
+function accountService():AccountService {
+  if(!accounts)throw new AccountError(503,'Layanan akun belum tersedia.');
+  return accounts;
+}
+function actor(res:Response):AccountIdentity {
+  if(!res.locals.identity)throw new AccountError(403,'Pengelolaan akun hanya tersedia pada layanan web.');
+  return res.locals.identity;
+}
 
 const SESSION_COOKIE_NAME = 'si_ujian_session';
 
@@ -68,38 +109,43 @@ function setSessionCookie(res: Response, token: string, maxAge: number): void {
   );
 }
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   if (process.env.APP_LOCAL_MODE === 'true') {
     return res.json({ success: true });
   }
-  const { username, password } = req.body || {};
-  if (typeof username !== 'string' || typeof password !== 'string' || !verifyLogin(username, password)) {
-    return res.status(401).json({ success: false, error: 'Nama pengguna atau kata sandi salah.' });
-  }
-  setSessionCookie(res, createSessionToken(username), SESSION_TTL_SECONDS);
-  return res.json({ success: true });
+  try {
+    const { username, password } = req.body || {};
+    const result=typeof username==='string'&&typeof password==='string'?await accountService().login(username,password):null;
+    if(!result)return res.status(401).json({success:false,error:'Nama pengguna atau kata sandi salah.'});
+    setSessionCookie(res,result.token,ACCOUNT_SESSION_TTL);
+    return res.json({success:true,...result.identity});
+  }catch(error){accountFailure(res,error);}
 });
 
-app.get('/api/auth/session', (req, res) => {
-  const token = getSessionToken(req);
-  return res.json({
-    authenticated: process.env.APP_LOCAL_MODE === 'true' || Boolean(token && verifySessionToken(token)),
-  });
+app.get('/api/auth/session', async (req, res) => {
+  if(process.env.APP_LOCAL_MODE==='true')return res.json({authenticated:true});
+  try{const token=getSessionToken(req),identity=token&&accounts?await accounts.authenticate(token):null;res.json({authenticated:Boolean(identity),...(identity||{})});}
+  catch(error){accountFailure(res,error);}
 });
 
-app.post('/api/auth/logout', (_req, res) => {
-  setSessionCookie(res, '', 0);
-  return res.json({ success: true });
+app.post('/api/auth/logout', async (req, res) => {
+  try{
+    const token=getSessionToken(req);
+    if(token&&accounts){
+      const identity=await accounts.authenticate(token);
+      if(identity&&req.get('x-workspace-id')&&req.get('x-workspace-id')!==identity.workspace.id)return res.status(409).json({success:false,code:'WORKSPACE_SESSION_CHANGED',error:'Sesi berubah. Muat ulang aplikasi.'});
+      await accounts.logout(token);
+    }
+    setSessionCookie(res,'',0);res.json({success:true});
+  }catch(error){accountFailure(res,error);}
 });
 
-app.use('/api', (req, res, next) => {
-  if (process.env.APP_LOCAL_MODE === 'true') return next();
-  const token = getSessionToken(req);
-  if (!token || !verifySessionToken(token)) {
-    return res.status(401).json({ success: false, error: 'Silakan login untuk melanjutkan.' });
-  }
-  next();
-});
+app.get('/api/workspaces',(_req,res)=>{try{res.json({workspaces:[actor(res).workspace]});}catch(error){accountFailure(res,error);}});
+app.get('/api/accounts',async(_req,res)=>{try{res.json({users:await accountService().list(actor(res))});}catch(error){accountFailure(res,error);}});
+app.post('/api/accounts',async(req,res)=>{try{res.status(201).json({user:await accountService().create(actor(res),req.body)});}catch(error){accountFailure(res,error);}});
+app.put('/api/accounts/:id/status',async(req,res)=>{try{await accountService().setActive(actor(res),String(req.params.id),req.body?.active);res.json({success:true});}catch(error){accountFailure(res,error);}});
+app.post('/api/accounts/:id/password',async(req,res)=>{try{await accountService().resetPassword(actor(res),String(req.params.id),req.body?.password);res.json({success:true});}catch(error){accountFailure(res,error);}});
+app.post('/api/auth/password',async(req,res)=>{try{await accountService().changePassword(actor(res),req.body?.currentPassword,req.body?.newPassword);setSessionCookie(res,'',0);res.json({success:true});}catch(error){accountFailure(res,error);}});
 
 registerGatewayProfiles(app);
 
@@ -238,12 +284,14 @@ function getAiClient(req: Request, vision = false): GoogleGenAI | AiGatewayConfi
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
+  if(process.env.APP_LOCAL_MODE!=='true')throw new Error('Atur profil AI untuk ruang kerja Anda terlebih dahulu.');
   if (!apiKey) {
     throw new Error('AI Gateway belum dikonfigurasi dan GEMINI_API_KEY tidak tersedia.');
   }
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
+      timeout: 180_000,
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -322,15 +370,7 @@ async function generateWithAiGateway(
   }
 
   const sendRequest = async () => {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${config.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(requestBody),
-      signal,
-    });
+    const response = await gatewayRequest(endpoint, JSON.stringify(requestBody), config.apiKey, signal);
     const responseText = await response.text();
     let responseBody: any;
     try {
@@ -2458,10 +2498,20 @@ registerGradingDiscussion(app, async (req, question, item, signal) => {
   return parseAiJsonResponse(response.text || '');
 });
 
-export async function setupServer(options: { host?: string; port?: number } = {}): Promise<Server> {
-  if (process.env.APP_LOCAL_MODE !== 'true') validateAuthConfiguration();
+app.use('/api', (_req, res) => res.status(404).json({ success: false, error: 'Endpoint tidak ditemukan.' }));
+app.use((error: any, _req: Request, res: Response, _next: express.NextFunction) => {
+  const status = error?.type === 'entity.too.large' ? 413 : error instanceof SyntaxError ? 400 : 500;
+  res.status(status).json({ success: false, error: status === 413 ? 'Ukuran permintaan terlalu besar.' : status === 400 ? 'JSON tidak valid.' : 'Permintaan tidak dapat diproses.' });
+});
+
+export async function setupServer(options: { host?: string; port?: number; accountService?:AccountService } = {}): Promise<Server> {
+  if (process.env.APP_LOCAL_MODE !== 'true') {
+    if (!/^[a-f0-9]{64}$/i.test(process.env.APP_ENCRYPTION_KEY || '')) throw new Error('APP_ENCRYPTION_KEY wajib berisi 64 karakter hexadecimal.');
+  }
   await initializeDatabase();
-  await migrateStoredGateway();
+  if(process.env.APP_LOCAL_MODE!=='true')await verifyWorkspaceRuntime();
+  accounts=options.accountService||(process.env.APP_LOCAL_MODE==='true'?undefined:createAccountService());
+  if(process.env.APP_LOCAL_MODE==='true')await migrateStoredGateway();
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -2489,6 +2539,9 @@ export async function setupServer(options: { host?: string; port?: number } = {}
       ? app.listen(port, host, () => resolve(server))
       : app.listen(port, () => resolve(server));
     server.once('error', reject);
+    server.requestTimeout = 60_000;
+    server.headersTimeout = 15_000;
+    server.keepAliveTimeout = 5_000;
   });
 }
 

@@ -3,7 +3,6 @@ import { MathText } from './MathText';
 import React from 'react';
 import { cmcMaxScore, cmcScoringGuidance } from '../utils/multiSelectScoring';
 import { ExamPackage } from '../types/exam';
-import { DocumentToolbar } from './DocumentToolbar';
 import { DocumentKopHeader } from './DocumentKopHeader';
 
 interface ScoringRubricViewProps {
@@ -95,10 +94,6 @@ export const ScoringRubricView: React.FC<ScoringRubricViewProps> = ({ exam }) =>
 
   return (
     <div className="space-y-4">
-      <DocumentToolbar
-        title="Pedoman Penskoran & Rubrik Penilaian"
-      />
-
       <div className="print-container bg-slate-200/70 p-2 sm:p-6 rounded-2xl flex justify-center">
         <div
           id="printable-rubric"

@@ -1,0 +1,11 @@
+{$DOMAIN} {
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    request_body {
+        max_size 50MB
+    }
+    encode zstd gzip
+    reverse_proxy app:3000
+}

@@ -91,6 +91,7 @@ export const AiGatewaySettingsModal: React.FC<Props> = ({ isOpen, onClose, onSav
         <button type="button" aria-label="Tutup pengaturan API" disabled={busy} onClick={onClose} className="rounded-lg p-2 hover:bg-white/10 disabled:opacity-50"><X size={20} /></button>
       </header>
       <form onSubmit={save} className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">
+        <div className="rounded-lg bg-blue-50 p-3 text-sm">Belum punya API key atau bingung mengisi profil? <button type="button" className="font-semibold text-blue-700 underline" onClick={()=>window.dispatchEvent(new Event('suji-ai-setup-required'))}>Buka bantuan AI</button></div>
         <section className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
           <label htmlFor="gateway-profile" className="text-sm font-semibold text-indigo-950">Daftar API tersimpan</label>
           <div className="flex flex-wrap gap-2">

@@ -1,3 +1,4 @@
+import { browserStorage } from './workspaceStorage';
 import type { ExamPackage } from '../types/exam.ts';
 import { REVISION_SECTIONS } from '../types/examRevision.ts';
 import { notifyAppStateChanged } from './appStateEvents.ts';
@@ -27,7 +28,7 @@ export function saveExamRevision(source: ExamPackage, revised: ExamPackage, mode
     next = [backup, ...bank.map((exam) => exam.id === source.id ? result : exam)];
   } else { result = revisionCopy(revised); next = [result, ...bank]; }
   if (!REVISION_SECTIONS.some((section) => result[section].length)) throw new Error('Naskah hasil kosong.');
-  localStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(next));
+  browserStorage.setItem(STORAGE_KEY_EXAMS, JSON.stringify(next));
   notifyAppStateChanged();
   return result;
 }
