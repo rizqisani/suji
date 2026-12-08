@@ -64,6 +64,10 @@ export function normalizeGradingAnswer(question: GradingQuestion, value: unknown
   return answer;
 }
 
+export function normalizeGradingAnswerForEditing(question: GradingQuestion, value: string): string {
+  return question.type === 'essay' ? value.slice(0, 12000) : normalizeGradingAnswer(question, value);
+}
+
 const typeAliases: Record<string, string> = {
   multiplechoice: 'multipleChoice', pg: 'multipleChoice', pilihanganda: 'multipleChoice',
   complexmultiplechoice: 'complexMultipleChoice', pgk: 'complexMultipleChoice', pgkompleks: 'complexMultipleChoice', pilihangandakompleks: 'complexMultipleChoice',

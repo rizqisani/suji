@@ -8,7 +8,7 @@ import { QUESTION_TYPE_LABELS, SHEET_LIMITS } from '../types/grading';
 import { buildGradingQuestions, calculateGradingTotals, gradingCsvCell, gradingSummary, scoreObjective, GRADING_TYPES, gradingQuestionNumberLabel } from '../utils/grading';
 import { prepareAnswerSheetFiles, rotateAnswerSheetPage } from '../utils/answerSheetFiles';
 import { fetchWithAiGateway, loadAiGatewayConfig, parseApiResponse } from '../utils/apiHelper';
-import { normalizeGradingAnswer } from '../utils/gradingAnswers';
+import { normalizeGradingAnswerForEditing } from '../utils/gradingAnswers';
 import { formatMatchingAnswer, matchingGradingPresentation } from '../utils/gradingMatching';
 import { visionModelError } from '../utils/visionModel';
 import { GradingAnswerInput } from './GradingAnswerInput';
@@ -125,7 +125,7 @@ export default function GradingWorkspace({ exam, onDirtyChange, initialRecord, o
   }
   function changeAnswer(questionId: string, value: string, blank = false) {
     const stored = record?.questions.find((q) => q.id === questionId); if (!stored) return;
-    const question = displayQuestion(stored), displayedAnswer = normalizeGradingAnswer(question, value);
+    const question = displayQuestion(stored), displayedAnswer = normalizeGradingAnswerForEditing(question, value);
     const answer = matchingViews.get(questionId)?.toStoredAnswer(displayedAnswer) ?? displayedAnswer;
     const automatic = scoreObjective(question, displayedAnswer, blank);
     updateItem(questionId, { answer, score: automatic.score, suggestedScore: null, reviewed: false, method: 'teacher', needsReview: true, confirmedBlank: blank, feedback: automatic.reason });

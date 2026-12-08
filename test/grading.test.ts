@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildGradingQuestions, calculateGradingTotals, getGradingWeights, gradeExtractedAnswers, gradingCsvCell, scoreObjective } from '../src/utils/grading.ts';
 import { gatewayUserContent } from '../src/server/aiVision.ts';
-import { normalizeGradingAnswer } from '../src/utils/gradingAnswers.ts';
+import { normalizeGradingAnswer, normalizeGradingAnswerForEditing } from '../src/utils/gradingAnswers.ts';
 import { visionModelError } from '../src/utils/visionModel.ts';
 import { extractedFixture, gradingExam } from './helpers/gradingFixture.ts';
 
@@ -36,6 +36,13 @@ test('objective scoring rejects ambiguous answers and uses explicit partial-cred
   const math = { ...short, expected: 'x²', accepted: ['x²'] };
   assert.equal(scoreObjective(math, 'x2').score, null);
   assert.equal(scoreObjective({ ...math, expected: 'x', accepted: ['x'] }, 'X').score, null);
+});
+
+test('editing essay answers preserves typed whitespace while objective answers stay normalized', () => {
+  const questions = buildGradingQuestions(gradingExam());
+  const essay = questions.find((question) => question.type === 'essay')!;
+  assert.equal(normalizeGradingAnswerForEditing(essay, 'Jawaban siswa '), 'Jawaban siswa ');
+  assert.equal(normalizeGradingAnswerForEditing(questions[1], ' a dan c '), 'A, C');
 });
 
 test('AI may suggest essay points but cannot supply objective scores or finalize reviews', () => {
