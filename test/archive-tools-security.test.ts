@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createReadStream } from 'node:fs';
-import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
 const require=createRequire(import.meta.url);
 
 test('patched tar and desktop asar can round-trip a packaging fixture',async()=>{
@@ -17,12 +17,13 @@ test('patched tar and desktop asar can round-trip a packaging fixture',async()=>
     await tar.create({cwd:source,file:path.join(directory,'fixture.tar')},['sample.txt']);
     await tar.extract({cwd:output,file:path.join(directory,'fixture.tar')});
     assert.equal(await fs.readFile(path.join(output,'sample.txt'),'utf8'),'packaging fixture');
-    // node-gyp consumes tar as a writable stream when downloading native headers.
-    // tar 8 requires an input option instead; keep that tool's compatible dependency scoped.
+    // node-gyp consumes the downloaded headers archive as an input stream.
     const nodeGypRequire=createRequire(require.resolve('node-gyp/package.json'));
     const nativeTar=nodeGypRequire('tar');
     const headers=path.join(directory,'headers');await fs.mkdir(headers);
-    await pipeline(createReadStream(path.join(directory,'fixture.tar')),nativeTar.extract({cwd:headers}));
+    const tarStream=createReadStream(path.join(directory,'fixture.tar'));
+    const input=Readable.from((async function*(){for await(const chunk of tarStream)yield chunk;})());
+    await nativeTar.extract({input,cwd:headers});
     assert.equal(await fs.readFile(path.join(headers,'sample.txt'),'utf8'),'packaging fixture');
     const asar=require('@electron/asar');
     await asar.createPackage(source,path.join(directory,'fixture.asar'));
